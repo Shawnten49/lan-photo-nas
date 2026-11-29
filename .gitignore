@@ -3,7 +3,11 @@ __pycache__/
 *.py[cod]
 .venv/
 venv/
+backend/venv/
 .env
+*.db
+*.db-wal
+*.db-shm
 
 data/
 .run/
@@ -20,6 +24,7 @@ web/vite.config.d.ts
 android/.gradle/
 android/.kotlin/
 android/.idea/
+android/build/
 android/local.properties
 android/keystore.properties
 android/keystore/
@@ -27,6 +32,8 @@ android/**/build/
 *.iml
 *.apk
 *.aab
+*.jks
+*.keystore
 
 # 本地 AI 编程提示与架构契约（不推送到 GitHub）
 AGENTS.md

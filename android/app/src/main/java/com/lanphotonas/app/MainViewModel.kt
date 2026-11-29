@@ -1,0 +1,544 @@
+package com.lanphotonas.app
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.lanphotonas.app.data.BACKUP_BACKED_UP
+import com.lanphotonas.app.network.ArchiveRuleCreate
+import com.lanphotonas.app.network.MediaFolderDto
+import com.lanphotonas.app.network.AuthSession
+import com.lanphotonas.app.network.AuthUser
+import com.lanphotonas.app.network.ConnectionState
+import com.lanphotonas.app.ui.UnifiedMedia
+import com.lanphotonas.app.ui.mergeTimeline
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+data class MainUiState(
+    val endpoints: List<NsdDiscoveryHelper.Endpoint> = emptyList(),
+    val activeServerUrl: String = "",
+    val manualAddress: String = "",
+    val discovering: Boolean = false,
+    val busy: Boolean = false,
+    val progress: MediaSyncProgress? = null,
+    val scanned: Int = 0,
+    val hashesComputed: Int = 0,
+    val backedUpCount: Int = 0,
+    val pendingUploadCount: Int = 0,
+    val timeline: List<UnifiedMedia> = emptyList(),
+    val timelineLoading: Boolean = false,
+    val timelineError: String = "",
+    val galleryMode: GalleryMode = GalleryMode.TIMELINE,
+    val folders: List<MediaFolderDto> = emptyList(),
+    val foldersLoading: Boolean = false,
+    val foldersError: String = "",
+    val selectedFolder: MediaFolderDto? = null,
+    val folderItems: List<UnifiedMedia> = emptyList(),
+    val folderDetailLoading: Boolean = false,
+    val downloadInProgress: String? = null,
+    val message: String = "",
+    val error: String = "",
+    val authUsers: List<AuthUser> = emptyList(),
+    val authUsersLoading: Boolean = false,
+    val loginBusy: Boolean = false,
+    val authError: String = "",
+    val connectionState: ConnectionState = ConnectionState.Disconnected(
+        endpoint = null,
+        reason = "等待局域网服务发现",
+    ),
+)
+
+enum class GalleryMode {
+    TIMELINE,
+    FOLDERS,
+}
+
+class MainViewModel(application: Application) : AndroidViewModel(application) {
+    private val container = (application as LanPhotoApplication).container
+    private val dao = container.database.localMediaDao()
+    private val authStore = container.authStore
+    private val preferences = application.getSharedPreferences(
+        PREFS_NAME,
+        Application.MODE_PRIVATE,
+    )
+    private val connectionManager = container.connectionManager
+    private val timelineMutex = Mutex()
+
+    private val _uiState = MutableStateFlow(
+        MainUiState(
+            manualAddress = preferences.getString(KEY_MANUAL_ADDRESS, "").orEmpty(),
+            endpoints = listOfNotNull(connectionManager.endpoint.value),
+            activeServerUrl = connectionManager.endpoint.value?.baseUrl.orEmpty(),
+            discovering = connectionManager.discovering.value,
+            connectionState = connectionManager.state.value,
+        ),
+    )
+    val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
+    val authSession: StateFlow<AuthSession?> = authStore.session
+
+    init {
+        observeConnection()
+        observeAuthSession()
+        viewModelScope.launch {
+            val pending = dao.getPendingUploads()
+            val backed = dao.backedUpCount()
+            _uiState.update {
+                it.copy(
+                    pendingUploadCount = pending.size,
+                    backedUpCount = backed,
+                )
+            }
+        }
+    }
+
+    fun selectServer(baseUrl: String) {
+        _uiState.update {
+            it.copy(activeServerUrl = baseUrl, message = "已选择服务器 $baseUrl")
+        }
+        if (authStore.session.value == null) loadAuthUsers()
+        else refreshTimeline()
+    }
+
+    fun updateManualAddress(value: String) {
+        _uiState.update { it.copy(manualAddress = value) }
+    }
+
+    fun saveManualServer() {
+        val raw = _uiState.value.manualAddress
+        viewModelScope.launch {
+            runCatching {
+                connectionManager.connectManually(raw)
+            }.onSuccess { endpoint ->
+                preferences.edit().putString(KEY_MANUAL_ADDRESS, raw).apply()
+                _uiState.update {
+                    it.copy(
+                        endpoints = listOf(endpoint),
+                        activeServerUrl = endpoint.baseUrl,
+                        error = "",
+                        message = "手动服务器已保存",
+                    )
+                }
+            }.onFailure { error ->
+                _uiState.update {
+                    it.copy(error = error.message ?: "手动地址无效")
+                }
+            }
+        }
+    }
+
+    fun loadAuthUsers() {
+        val baseUrl = _uiState.value.activeServerUrl
+        if (baseUrl.isBlank()) {
+            _uiState.update {
+                it.copy(authError = "请选择服务器或输入 Mac 的局域网地址")
+            }
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(authUsersLoading = true, authError = "")
+            }
+            try {
+                val users = container.api.listUsers(baseUrl)
+                _uiState.update {
+                    it.copy(authUsers = users, authUsersLoading = false)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                _uiState.update {
+                    it.copy(
+                        authUsersLoading = false,
+                        authError = error.message ?: "无法读取家庭成员",
+                    )
+                }
+            }
+        }
+    }
+
+    fun login(username: String, pin: String) {
+        val baseUrl = _uiState.value.activeServerUrl
+        if (baseUrl.isBlank()) {
+            _uiState.update { it.copy(authError = "请先选择服务器") }
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(loginBusy = true, authError = "")
+            }
+            try {
+                val response = container.api.login(baseUrl, username, pin)
+                authStore.save(response.accessToken, response.user)
+                _uiState.update { it.copy(loginBusy = false) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                _uiState.update {
+                    it.copy(
+                        loginBusy = false,
+                        authError = error.message ?: "登录失败",
+                    )
+                }
+            }
+        }
+    }
+
+    fun switchAccount() {
+        // Clearing the session also resets WorkManager and account-scoped marks
+        // through observeAuthSession before the login screen is shown.
+        authStore.clear()
+    }
+
+    fun refreshTimeline() {
+        val baseUrl = _uiState.value.activeServerUrl
+        if (baseUrl.isBlank()) {
+            _uiState.update { it.copy(error = "请先选择一个服务器") }
+            return
+        }
+        if (authStore.session.value == null) return
+        viewModelScope.launch {
+            loadTimeline(baseUrl)
+        }
+    }
+
+    fun setGalleryMode(mode: GalleryMode) {
+        _uiState.update {
+            it.copy(
+                galleryMode = mode,
+                selectedFolder = if (mode == GalleryMode.TIMELINE) null else it.selectedFolder,
+                folderItems = if (mode == GalleryMode.TIMELINE) emptyList() else it.folderItems,
+            )
+        }
+        if (mode == GalleryMode.FOLDERS) refreshFolders()
+    }
+
+    fun refreshFolders() {
+        val baseUrl = _uiState.value.activeServerUrl
+        if (baseUrl.isBlank() || authStore.session.value == null) return
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(foldersLoading = true, foldersError = "")
+            }
+            try {
+                val folders = container.api.getMediaFolders(baseUrl)
+                _uiState.update {
+                    it.copy(folders = folders, foldersLoading = false)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                _uiState.update {
+                    it.copy(
+                        foldersLoading = false,
+                        foldersError = error.message ?: "文件夹加载失败",
+                    )
+                }
+            }
+        }
+    }
+
+    fun openFolder(folder: MediaFolderDto) {
+        val baseUrl = _uiState.value.activeServerUrl
+        if (baseUrl.isBlank()) return
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    selectedFolder = folder,
+                    folderDetailLoading = true,
+                    folderItems = emptyList(),
+                )
+            }
+            try {
+                val remote = container.api.getFolderTimeline(
+                    baseUrl,
+                    folder.folderName,
+                )
+                val local = dao.getAllIndexedMedia()
+                _uiState.update {
+                    it.copy(
+                        folderItems = mergeTimeline(local, remote, baseUrl),
+                        folderDetailLoading = false,
+                    )
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                _uiState.update {
+                    it.copy(
+                        folderDetailLoading = false,
+                        error = error.message ?: "文件夹媒体加载失败",
+                    )
+                }
+            }
+        }
+    }
+
+    fun closeFolder() {
+        _uiState.update {
+            it.copy(selectedFolder = null, folderItems = emptyList())
+        }
+    }
+
+    fun createEventArchiveRule(
+        folderName: String,
+        startDate: String,
+        endDate: String,
+        applyImmediately: Boolean,
+    ) {
+        val baseUrl = _uiState.value.activeServerUrl
+        if (baseUrl.isBlank()) {
+            _uiState.update { it.copy(error = "请先选择服务器") }
+            return
+        }
+        viewModelScope.launch {
+            try {
+                container.api.createArchiveRule(
+                    baseUrl,
+                    ArchiveRuleCreate(
+                        folderName = folderName.trim(),
+                        startDate = startDate,
+                        endDate = endDate,
+                        applyImmediately = applyImmediately,
+                    ),
+                )
+                _uiState.update {
+                    it.copy(message = "归档规则 $folderName 已创建")
+                }
+                if (applyImmediately) delay(900)
+                refreshFolders()
+                loadTimeline(baseUrl)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                _uiState.update {
+                    it.copy(error = error.message ?: "创建归档规则失败")
+                }
+            }
+        }
+    }
+
+    fun scanMedia() {
+        if (_uiState.value.busy) return
+        val baseUrl = _uiState.value.activeServerUrl
+        if (baseUrl.isBlank()) {
+            _uiState.update { it.copy(error = "请先选择一个服务器") }
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    busy = true,
+                    error = "",
+                    message = "正在扫描 MediaStore…",
+                )
+            }
+            try {
+                val result = container.scanner.syncBackupState(
+                    baseUrl = baseUrl,
+                ) { progress ->
+                    _uiState.update { it.copy(progress = progress) }
+                }
+                val pending = dao.getPendingUploads()
+                _uiState.update {
+                    it.copy(
+                        scanned = result.scanned,
+                        hashesComputed = result.hashesComputed,
+                        backedUpCount = result.backedUpHashes.size,
+                        pendingUploadCount = pending.size,
+                        message = "扫描完成：${result.scanned} 项，已备份 ${result.backedUpHashes.size} 项",
+                    )
+                }
+                loadTimeline(baseUrl)
+                refreshFolders()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                _uiState.update {
+                    it.copy(
+                        error = error.message ?: "扫描失败",
+                    )
+                }
+            } finally {
+                _uiState.update { it.copy(busy = false) }
+            }
+        }
+    }
+
+    fun downloadMedia(media: UnifiedMedia) {
+        val remote = media.remote ?: run {
+            _uiState.update { it.copy(error = "手机本地文件无需重复下载") }
+            return
+        }
+        if (remote.storageType == "external_disk" && !remote.isOnline) {
+            _uiState.update {
+                it.copy(
+                    error = "该原图位于移动硬盘 ${remote.diskName.orEmpty()}，请接入后重试",
+                )
+            }
+            return
+        }
+        val baseUrl = _uiState.value.activeServerUrl
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(downloadInProgress = media.fileName, error = "")
+            }
+            try {
+                container.mediaDownloader.download(baseUrl, remote)
+                _uiState.update {
+                    it.copy(message = "原图已保存到手机相册：${media.fileName}")
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                _uiState.update {
+                    it.copy(error = error.message ?: "下载原图失败")
+                }
+            } finally {
+                _uiState.update { it.copy(downloadInProgress = null) }
+            }
+        }
+    }
+
+    fun clearMessage() {
+        _uiState.update { it.copy(message = "", error = "") }
+    }
+
+    private fun observeConnection() {
+        viewModelScope.launch {
+            connectionManager.endpoint.collect { endpoint ->
+                var shouldLoad = false
+                _uiState.update { state ->
+                    val active = endpoint?.baseUrl.orEmpty()
+                    shouldLoad =
+                        active.isNotBlank() && active != state.activeServerUrl
+                    state.copy(
+                        endpoints = listOfNotNull(endpoint),
+                        activeServerUrl = active,
+                    )
+                }
+                if (shouldLoad) {
+                    if (authStore.session.value == null) loadAuthUsers()
+                    else {
+                        refreshTimeline()
+                        if (_uiState.value.galleryMode == GalleryMode.FOLDERS) {
+                            refreshFolders()
+                        }
+                    }
+                }
+            }
+        }
+        viewModelScope.launch {
+            connectionManager.state.collect { connection ->
+                _uiState.update { it.copy(connectionState = connection) }
+            }
+        }
+        viewModelScope.launch {
+            connectionManager.discovering.collect { discovering ->
+                _uiState.update { it.copy(discovering = discovering) }
+            }
+        }
+    }
+
+    private fun observeAuthSession() {
+        var previousUserId: Long? = authSession.value?.user?.id
+        viewModelScope.launch {
+            authSession.collect { session ->
+                val nextUserId = session?.user?.id
+                if (nextUserId == null && previousUserId != null) {
+                    container.uploadManager.resetForAccountSwitch()
+                    dao.resetAccountBackupState()
+                    _uiState.update {
+                        it.copy(
+                            timeline = emptyList(),
+                            folders = emptyList(),
+                            folderItems = emptyList(),
+                            selectedFolder = null,
+                            backedUpCount = 0,
+                            pendingUploadCount = 0,
+                            galleryMode = GalleryMode.TIMELINE,
+                        )
+                    }
+                }
+                if (nextUserId != null && previousUserId == null) {
+                    // First login on an upgraded client: old backup marks were
+                    // not account-scoped and must be revalidated for this user.
+                    container.uploadManager.resetForAccountSwitch()
+                    dao.resetAccountBackupState()
+                }
+                previousUserId = nextUserId
+                if (nextUserId != null) {
+                    loadAuthUsersForDisplay()
+                    val baseUrl = _uiState.value.activeServerUrl
+                    if (baseUrl.isNotBlank()) {
+                        loadTimeline(baseUrl)
+                    }
+                }
+            }
+        }
+    }
+
+    private suspend fun loadAuthUsersForDisplay() {
+        val baseUrl = _uiState.value.activeServerUrl
+        if (baseUrl.isBlank()) return
+        runCatching { container.api.listUsers(baseUrl) }
+            .onSuccess { users ->
+                _uiState.update { it.copy(authUsers = users, authError = "") }
+            }
+    }
+
+    private suspend fun loadTimeline(baseUrl: String) = timelineMutex.withLock {
+        _uiState.update {
+            it.copy(timelineLoading = true, timelineError = "", error = "")
+        }
+        try {
+            val local = dao.getAllIndexedMedia()
+            val remote = try {
+                container.api.getAllTimeline(baseUrl)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                _uiState.update {
+                    it.copy(timelineError = error.message ?: "无法加载后端时光轴")
+                }
+                emptyList()
+            }
+            val merged = mergeTimeline(local, remote, baseUrl)
+            _uiState.update {
+                it.copy(
+                    timeline = merged,
+                    timelineLoading = false,
+                    pendingUploadCount = local.count {
+                        it.backupState != BACKUP_BACKED_UP
+                    },
+                )
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            _uiState.update {
+                it.copy(
+                    timelineLoading = false,
+                    timelineError = error.message ?: "时光轴加载失败",
+                )
+            }
+        }
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+    }
+
+    companion object {
+        private const val PREFS_NAME = "lanphoto_server"
+        private const val KEY_MANUAL_ADDRESS = "manual_address"
+    }
+}
+
+

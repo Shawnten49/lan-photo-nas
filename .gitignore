@@ -1,0 +1,30 @@
+.DS_Store
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+
+data/
+.run/
+
+# Web
+web/node_modules/
+web/dist/
+web/.env
+web/*.tsbuildinfo
+web/vite.config.js
+web/vite.config.d.ts
+
+# Android
+android/.gradle/
+android/.kotlin/
+android/.idea/
+android/local.properties
+android/keystore.properties
+android/keystore/
+android/**/build/
+*.iml
+*.apk
+*.aab
+

@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">LanPhotoNAS</string>
+    <string name="upload_channel_name">照片备份</string>
+    <string name="upload_channel_description">后台分片上传进度</string>
+    <string name="upload_notification_title">正在备份到 LanPhotoNAS</string>
+</resources>
+

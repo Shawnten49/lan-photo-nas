@@ -1,0 +1,141 @@
+<script setup lang="ts">
+import {
+  DatabaseBackup,
+  FolderCog,
+  HardDrive,
+  Images,
+  LayoutDashboard,
+  LogOut,
+  Users,
+} from "lucide-vue-next";
+import { computed } from "vue";
+import { RouterLink, useRoute, useRouter } from "vue-router";
+import { useNasStore } from "../stores/nas";
+import { useAuthStore } from "../stores/auth";
+
+const route = useRoute();
+const router = useRouter();
+const store = useNasStore();
+const auth = useAuthStore();
+const onlineCount = computed(
+  () => store.state.disks.filter((disk) => disk.is_online).length,
+);
+
+const navItems = computed(() => [
+  { to: "/dashboard", label: "概览", icon: LayoutDashboard },
+  { to: "/gallery", label: "时光轴", icon: Images },
+  { to: "/rules", label: "归档规则", icon: FolderCog },
+  { to: "/legacy", label: "历史数据", icon: DatabaseBackup },
+  ...(auth.state.user?.is_admin
+    ? [{ to: "/members", label: "家庭成员", icon: Users }]
+    : []),
+]);
+
+function logout(): void {
+  auth.logout();
+  void router.replace("/login");
+}
+</script>
+
+<template>
+  <aside
+    class="fixed inset-y-0 left-0 z-40 hidden w-[248px] flex-col bg-[#17201c] px-4 pb-5 pt-7 text-white lg:flex"
+  >
+    <div class="flex items-center gap-3 px-3">
+      <div
+        class="grid h-10 w-10 place-items-center rounded-2xl bg-[#cfe6d4] text-[#183326] shadow-inner"
+      >
+        <HardDrive :size="20" :stroke-width="2.1" />
+      </div>
+      <div>
+        <p class="text-[15px] font-bold tracking-tight">LanPhotoNAS</p>
+        <p class="text-[10px] uppercase tracking-[0.19em] text-white/38">
+          Private library
+        </p>
+      </div>
+    </div>
+
+    <nav class="mt-10 space-y-1.5">
+      <RouterLink
+        v-for="item in navItems"
+        :key="item.to"
+        :to="item.to"
+        class="group flex items-center gap-3 rounded-2xl px-3.5 py-3 text-sm font-medium text-white/48 transition hover:bg-white/[0.065] hover:text-white"
+        :class="{ '!bg-white/[0.095] !text-white': route.path === item.to }"
+      >
+        <component
+          :is="item.icon"
+          :size="18"
+          :stroke-width="route.path === item.to ? 2.2 : 1.8"
+        />
+        <span>{{ item.label }}</span>
+        <span
+          v-if="route.path === item.to"
+          class="ml-auto h-1.5 w-1.5 rounded-full bg-[#a8d3b5]"
+        />
+      </RouterLink>
+    </nav>
+
+    <div class="mt-auto rounded-[24px] border border-white/[0.07] bg-white/[0.045] p-4">
+      <div class="flex items-center gap-3">
+        <span class="grid h-9 w-9 place-items-center rounded-xl bg-white/10 text-xs font-bold text-white">
+          {{ auth.state.user?.display_name?.slice(0, 1) }}
+        </span>
+        <div class="min-w-0 flex-1">
+          <p class="truncate text-xs font-semibold text-white/86">{{ auth.state.user?.display_name }}</p>
+          <p class="mt-0.5 truncate font-mono text-[9px] text-white/32">@{{ auth.state.user?.username }}</p>
+        </div>
+        <button class="rounded-lg p-1.5 text-white/35 hover:bg-white/10 hover:text-white" aria-label="切换账号" @click="logout">
+          <LogOut :size="15" />
+        </button>
+      </div>
+      <div class="flex items-center justify-between">
+        <span class="text-[10px] font-semibold uppercase tracking-[0.15em] text-white/34">
+          Storage
+        </span>
+        <span class="flex items-center gap-1.5 text-[11px] text-white/52">
+          <span
+            class="h-1.5 w-1.5 rounded-full"
+            :class="onlineCount ? 'bg-emerald-400' : 'bg-red-400'"
+          />
+          {{ onlineCount }}/{{ store.state.disks.length }} 在线
+        </span>
+      </div>
+      <p class="mt-4 text-[13px] font-semibold text-white/84">
+        局域网私有存储
+      </p>
+      <p class="mt-1 text-[11px] leading-relaxed text-white/35">
+        缩略图常驻 Mac，原图安全归档至冷盘。
+      </p>
+    </div>
+  </aside>
+
+  <header
+    class="sticky top-0 z-30 border-b border-black/[0.055] bg-canvas/90 px-4 py-3 backdrop-blur-xl lg:hidden"
+  >
+    <div class="mx-auto flex max-w-3xl items-center justify-between">
+      <RouterLink to="/dashboard" class="flex items-center gap-2.5">
+        <div class="grid h-9 w-9 place-items-center rounded-xl bg-ink text-white">
+          <HardDrive :size="17" />
+        </div>
+        <span class="text-sm font-bold">LanPhotoNAS</span>
+      </RouterLink>
+      <div class="flex items-center gap-1 rounded-full bg-white p-1 shadow-sm">
+        <RouterLink
+          v-for="item in navItems"
+          :key="item.to"
+          :to="item.to"
+          :aria-label="item.label"
+          class="grid h-9 w-9 place-items-center rounded-full text-black/38 transition"
+          :class="{ 'bg-ink text-white': route.path === item.to }"
+        >
+          <component :is="item.icon" :size="17" />
+        </RouterLink>
+        <button class="grid h-9 w-9 place-items-center rounded-full text-black/38" aria-label="切换账号" @click="logout">
+          <LogOut :size="16" />
+        </button>
+      </div>
+    </div>
+  </header>
+</template>
+

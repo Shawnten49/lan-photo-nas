@@ -1,0 +1,173 @@
+export type StorageType = "mac_local" | "external_disk";
+export type StorageFilter = "all" | StorageType;
+export type MediaType = "image" | "video";
+
+export interface FamilyUser {
+  id: number;
+  username: string;
+  display_name: string;
+}
+
+export interface AuthUser extends FamilyUser {
+  is_admin: boolean;
+}
+
+export interface LoginResponse {
+  access_token: string;
+  token_type: "bearer";
+  user: AuthUser;
+}
+
+export interface MediaItem {
+  id: number;
+  user_id: number;
+  username: string;
+  display_name: string;
+  file_hash: string;
+  file_name: string;
+  media_type: MediaType;
+  taken_at: string;
+  width: number;
+  height: number;
+  duration: number;
+  storage_type: StorageType;
+  disk_uuid: string | null;
+  relative_path: string;
+  folder_name: string;
+  thumb_path: string;
+  file_size: number;
+  created_at: string;
+  thumb_url: string;
+  raw_url: string;
+  disk_name: string | null;
+  is_online: boolean;
+  is_available: boolean;
+}
+
+export interface TimelineResponse {
+  items: MediaItem[];
+  total: number;
+  page: number;
+  page_size: number;
+  total_pages: number;
+  year: number | null;
+  month: number | null;
+  day: number | null;
+  storage_type: StorageFilter;
+  folder_name: string | null;
+}
+
+export interface TimelineParams {
+  page?: number;
+  page_size?: number;
+  year?: number;
+  month?: number;
+  day?: number;
+  storage_type?: StorageFilter;
+  media_type?: MediaType;
+  folder_name?: string;
+  user_id?: number;
+}
+
+export interface MediaStats {
+  total_items: number;
+  total_images: number;
+  total_videos: number;
+  mac_local_count: number;
+  external_disk_count: number;
+  mac_local_bytes: number;
+  external_disk_bytes: number;
+}
+
+export interface MediaFolderSummary {
+  user_id: number;
+  username: string;
+  display_name: string;
+  folder_name: string;
+  cover_media_id: number;
+  cover_thumb_url: string;
+  cover_media_type: MediaType;
+  media_count: number;
+  total_size: number;
+  storage_location: "mac_local" | "external_disk" | "mixed";
+  mac_local_count: number;
+  external_disk_count: number;
+}
+
+export interface ArchiveRule {
+  id: number;
+  user_id: number;
+  folder_name: string;
+  start_date: string;
+  end_date: string;
+  created_at: string;
+}
+
+export interface ArchiveRuleCreate {
+  folder_name: string;
+  start_date: string;
+  end_date?: string;
+  apply_immediately: boolean;
+  user_id?: number;
+}
+
+export interface StorageDisk {
+  disk_uuid: string;
+  disk_name: string;
+  mount_path: string | null;
+  is_online: boolean;
+  last_seen_at: string | null;
+}
+
+export interface DiskMetadata {
+  disk_uuid: string;
+  disk_name: string;
+  format_version: number;
+}
+
+export interface DiskCandidate {
+  volume_name: string;
+  mount_path: string;
+  metadata: DiskMetadata | null;
+}
+
+export interface RegisterDiskRequest {
+  mount_path: string;
+  disk_name: string;
+}
+
+export type AdminJobType = "scan_legacy" | "migrate_to_disk";
+export type AdminJobStatus =
+  | "queued"
+  | "running"
+  | "completed"
+  | "completed_with_errors"
+  | "failed"
+  | "cancelled";
+
+export interface AdminJob {
+  job_id: string;
+  job_type: AdminJobType;
+  status: AdminJobStatus;
+  total_items: number;
+  processed_items: number;
+  succeeded_items: number;
+  failed_items: number;
+  progress_percent: number;
+  current_path: string | null;
+  error_message: string | null;
+  result: Record<string, unknown> | null;
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+}
+
+export interface MigrateRequest {
+  disk_uuid: string;
+  user_id?: number;
+  media_ids?: number[];
+  year?: number;
+  month?: number;
+  folder_name?: string;
+}
+

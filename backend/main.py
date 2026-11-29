@@ -16,7 +16,7 @@ from .database import AsyncSessionLocal, close_db, get_session, init_db
 from .disk_manager import DiskManagerError
 from .mdns import MDNSServiceAdvertiser
 from .models import StorageDisk, User
-from .routers import admin, auth, media, rules, upload
+from .routers import admin, auth, media, rules, system, upload
 from .schemas import DiskCandidateResponse, DiskRegisterRequest, DiskResponse
 from .services import admin_job_service, disk_manager
 
@@ -54,7 +54,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(
     title="LanPhotoNAS",
-    version="0.2.4",
+    version="0.3.0",
     lifespan=lifespan,
 )
 app.include_router(upload.router)
@@ -62,6 +62,7 @@ app.include_router(media.router)
 app.include_router(admin.router)
 app.include_router(rules.router)
 app.include_router(auth.router)
+app.include_router(system.router)
 
 if (WEB_DIST_DIR / "assets").is_dir():
     app.mount(

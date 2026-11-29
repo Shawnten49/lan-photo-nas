@@ -53,6 +53,7 @@ data class MainUiState(
         endpoint = null,
         reason = "等待局域网服务发现",
     ),
+    val showConnectionFallback: Boolean = false,
 )
 
 enum class GalleryMode {
@@ -70,6 +71,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     )
     private val connectionManager = container.connectionManager
     private val timelineMutex = Mutex()
+    private var fallbackJob: kotlinx.coroutines.Job? = null
 
     private val _uiState = MutableStateFlow(
         MainUiState(
@@ -195,6 +197,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         // through observeAuthSession before the login screen is shown.
         authStore.clear()
     }
+
+    suspend fun connectServer(address: String): Result<NsdDiscoveryHelper.Endpoint> =
+        runCatching {
+            connectionManager.connectManually(address)
+        }
 
     fun refreshTimeline() {
         val baseUrl = _uiState.value.activeServerUrl
@@ -413,35 +420,63 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private fun observeConnection() {
         viewModelScope.launch {
             connectionManager.endpoint.collect { endpoint ->
-                var shouldLoad = false
                 _uiState.update { state ->
                     val active = endpoint?.baseUrl.orEmpty()
-                    shouldLoad =
-                        active.isNotBlank() && active != state.activeServerUrl
                     state.copy(
                         endpoints = listOfNotNull(endpoint),
                         activeServerUrl = active,
                     )
                 }
-                if (shouldLoad) {
-                    if (authStore.session.value == null) loadAuthUsers()
-                    else {
+            }
+        }
+        viewModelScope.launch {
+            var wasConnected = connectionManager.state.value is ConnectionState.Connected
+            connectionManager.state.collect { connection ->
+                if (connection is ConnectionState.Connected) {
+                    fallbackJob?.cancel()
+                    fallbackJob = null
+                }
+                _uiState.update {
+                    it.copy(
+                        connectionState = connection,
+                        endpoints = listOfNotNull(connection.endpoint),
+                        activeServerUrl = connection.endpoint?.baseUrl.orEmpty(),
+                        showConnectionFallback =
+                            if (connection is ConnectionState.Connected) {
+                                false
+                            } else {
+                                it.showConnectionFallback
+                            },
+                    )
+                }
+                val isConnected = connection is ConnectionState.Connected
+                if (isConnected && !wasConnected) {
+                    if (authStore.session.value == null) {
+                        loadAuthUsers()
+                    } else {
                         refreshTimeline()
                         if (_uiState.value.galleryMode == GalleryMode.FOLDERS) {
                             refreshFolders()
                         }
                     }
                 }
-            }
-        }
-        viewModelScope.launch {
-            connectionManager.state.collect { connection ->
-                _uiState.update { it.copy(connectionState = connection) }
+                wasConnected = isConnected
             }
         }
         viewModelScope.launch {
             connectionManager.discovering.collect { discovering ->
                 _uiState.update { it.copy(discovering = discovering) }
+                if (discovering) scheduleConnectionFallback()
+            }
+        }
+    }
+
+    private fun scheduleConnectionFallback() {
+        if (fallbackJob?.isActive == true) return
+        fallbackJob = viewModelScope.launch {
+            delay(CONNECTION_FALLBACK_DELAY_MS)
+            if (connectionManager.state.value !is ConnectionState.Connected) {
+                _uiState.update { it.copy(showConnectionFallback = true) }
             }
         }
     }
@@ -473,7 +508,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     dao.resetAccountBackupState()
                 }
                 previousUserId = nextUserId
-                if (nextUserId != null) {
+                if (
+                    nextUserId != null &&
+                    connectionManager.state.value is ConnectionState.Connected
+                ) {
                     loadAuthUsersForDisplay()
                     val baseUrl = _uiState.value.activeServerUrl
                     if (baseUrl.isNotBlank()) {
@@ -538,6 +576,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     companion object {
         private const val PREFS_NAME = "lanphoto_server"
         private const val KEY_MANUAL_ADDRESS = "manual_address"
+        private const val CONNECTION_FALLBACK_DELAY_MS = 5_000L
     }
 }
 

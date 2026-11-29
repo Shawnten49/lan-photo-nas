@@ -6,10 +6,12 @@ import {
   Images,
   LayoutDashboard,
   LogOut,
+  Smartphone,
   Users,
 } from "lucide-vue-next";
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
+import PhoneConnectionModal from "./PhoneConnectionModal.vue";
 import { useNasStore } from "../stores/nas";
 import { useAuthStore } from "../stores/auth";
 
@@ -17,6 +19,7 @@ const route = useRoute();
 const router = useRouter();
 const store = useNasStore();
 const auth = useAuthStore();
+const phoneConnectionOpen = ref(false);
 const onlineCount = computed(
   () => store.state.disks.filter((disk) => disk.is_online).length,
 );
@@ -53,6 +56,14 @@ function logout(): void {
           Private library
         </p>
       </div>
+      <button
+        class="ml-auto grid h-9 w-9 place-items-center rounded-xl text-white/42 transition hover:bg-white/10 hover:text-white"
+        title="连接手机 App"
+        aria-label="连接手机 App"
+        @click="phoneConnectionOpen = true"
+      >
+        <Smartphone :size="17" />
+      </button>
     </div>
 
     <nav class="mt-10 space-y-1.5">
@@ -118,7 +129,7 @@ function logout(): void {
         <div class="grid h-9 w-9 place-items-center rounded-xl bg-ink text-white">
           <HardDrive :size="17" />
         </div>
-        <span class="text-sm font-bold">LanPhotoNAS</span>
+        <span class="hidden text-sm font-bold sm:inline">LanPhotoNAS</span>
       </RouterLink>
       <div class="flex items-center gap-1 rounded-full bg-white p-1 shadow-sm">
         <RouterLink
@@ -131,11 +142,24 @@ function logout(): void {
         >
           <component :is="item.icon" :size="17" />
         </RouterLink>
+        <button
+          class="grid h-9 w-9 place-items-center rounded-full text-black/38"
+          title="连接手机 App"
+          aria-label="连接手机 App"
+          @click="phoneConnectionOpen = true"
+        >
+          <Smartphone :size="16" />
+        </button>
         <button class="grid h-9 w-9 place-items-center rounded-full text-black/38" aria-label="切换账号" @click="logout">
           <LogOut :size="16" />
         </button>
       </div>
     </div>
   </header>
+
+  <PhoneConnectionModal
+    :open="phoneConnectionOpen"
+    @close="phoneConnectionOpen = false"
+  />
 </template>
 

@@ -24,9 +24,9 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -51,11 +51,9 @@ import com.lanphotonas.app.network.ConnectionState
 @Composable
 fun LoginScreen(
     state: MainUiState,
-    onSelectServer: (String) -> Unit,
-    onManualAddressChange: (String) -> Unit,
-    onSaveManualServer: () -> Unit,
     onReloadUsers: () -> Unit,
     onLogin: (String, String) -> Unit,
+    onOpenServerConfig: (ServerConfigMode) -> Unit,
 ) {
     var selectedUser by remember { mutableStateOf<AuthUser?>(null) }
     var pin by remember { mutableStateOf("") }
@@ -146,46 +144,40 @@ fun LoginScreen(
                                 MaterialTheme.colorScheme.onSurfaceVariant
                         },
                     )
-                    if (state.endpoints.isNotEmpty()) {
+                    OutlinedButton(
+                        onClick = { onOpenServerConfig(ServerConfigMode.HOME) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 10.dp),
+                    ) {
+                        Text("扫码或手动连接电脑")
+                    }
+                    if (
+                        state.showConnectionFallback ||
+                        state.activeServerUrl.isBlank()
+                    ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(top = 10.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                .padding(top = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            state.endpoints.take(2).forEach { endpoint ->
-                                FilterChip(
-                                    selected = endpoint.baseUrl == state.activeServerUrl,
-                                    onClick = { onSelectServer(endpoint.baseUrl) },
-                                    label = {
-                                        Text(
-                                            endpoint.deviceName.ifBlank { endpoint.hostAddress },
-                                            maxLines = 1,
-                                        )
-                                    },
-                                )
+                            Text(
+                                "未找到电脑？",
+                                modifier = Modifier.weight(1f),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            TextButton(
+                                onClick = { onOpenServerConfig(ServerConfigMode.SCAN) },
+                            ) {
+                                Text("扫码连接")
                             }
-                        }
-                    }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        OutlinedTextField(
-                            value = state.manualAddress,
-                            onValueChange = onManualAddressChange,
-                            modifier = Modifier.weight(1f),
-                            singleLine = true,
-                            label = { Text("手动 IP，如 192.168.1.8:8000") },
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        TextButton(
-                            enabled = state.manualAddress.isNotBlank(),
-                            onClick = onSaveManualServer,
-                        ) {
-                            Text("连接")
+                            TextButton(
+                                onClick = { onOpenServerConfig(ServerConfigMode.MANUAL) },
+                            ) {
+                                Text("手动输入")
+                            }
                         }
                     }
                 }

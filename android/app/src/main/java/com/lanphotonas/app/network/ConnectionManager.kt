@@ -81,13 +81,18 @@ class ConnectionManager(
         .callTimeout(java.time.Duration.ofMillis(pingTimeoutMillis))
         .retryOnConnectionFailure(false)
         .build()
+    private val startupPingClient = pingClient.newBuilder()
+        .callTimeout(java.time.Duration.ofMillis(DEFAULT_STARTUP_PING_TIMEOUT_MS))
+        .build()
 
     private val initialEndpoint = loadCachedEndpoint()
     private val _endpoint = MutableStateFlow(initialEndpoint)
     val endpoint: StateFlow<NsdDiscoveryHelper.Endpoint?> = _endpoint.asStateFlow()
 
     private val _state = MutableStateFlow<ConnectionState>(
-        initialEndpoint?.let { ConnectionState.Connected(it) }
+        initialEndpoint?.let {
+            ConnectionState.Reconnecting(it, 0, "正在验证缓存地址")
+        }
             ?: ConnectionState.Disconnected(null, "等待局域网服务发现"),
     )
     val state: StateFlow<ConnectionState> = _state.asStateFlow()
@@ -121,10 +126,13 @@ class ConnectionManager(
             val cached = _endpoint.value
             if (cached == null) {
                 startDiscovery()
-            } else if (!ping(cached)) {
-                // Keep the cached state until the debounced heartbeat reaches
-                // three consecutive failures.
-                recordFailureWithoutTransition()
+            } else if (!ping(cached, startupPingClient)) {
+                _state.value = ConnectionState.Reconnecting(
+                    cached,
+                    0,
+                    "缓存地址失效，正在自动扫描",
+                )
+                startDiscovery()
             }
         }
         scope.launch { heartbeatLoop() }
@@ -151,22 +159,20 @@ class ConnectionManager(
 
     suspend fun connectManually(address: String): NsdDiscoveryHelper.Endpoint {
         val manual = NsdDiscoveryHelper.manualEndpoint(address)
-        setEndpoint(manual, persist = true)
         _state.value = ConnectionState.Reconnecting(
             manual,
             0,
             "正在验证手动服务器",
         )
-        if (ping(manual)) {
-            markConnected()
-        } else {
-            recordFailureWithoutTransition()
-            _state.value = ConnectionState.Reconnecting(
+        if (!ping(manual)) {
+            _state.value = ConnectionState.Disconnected(
                 manual,
-                synchronized(failuresLock) { consecutiveFailures },
-                "已保存地址，等待服务器响应",
+                "无法连接 ${manual.baseUrl}",
             )
+            throw IOException("无法连接 ${manual.baseUrl}")
         }
+        setEndpoint(manual, persist = true)
+        markConnected()
         return manual
     }
 
@@ -290,14 +296,17 @@ class ConnectionManager(
         consecutiveFailures
     }
 
-    private suspend fun ping(endpoint: NsdDiscoveryHelper.Endpoint): Boolean =
+    private suspend fun ping(
+        endpoint: NsdDiscoveryHelper.Endpoint,
+        client: OkHttpClient = pingClient,
+    ): Boolean =
         withContext(Dispatchers.IO) {
             val request = Request.Builder()
                 .url("${endpoint.baseUrl.trimEnd('/')}$PING_PATH")
                 .get()
                 .build()
             runCatching {
-                pingClient.newCall(request).execute().use { response ->
+                client.newCall(request).execute().use { response ->
                     if (!response.isSuccessful) return@use false
                     val body = response.body?.string().orEmpty()
                     JSONObject(body).optString("status") == "pong"
@@ -321,13 +330,15 @@ class ConnectionManager(
             .putString(KEY_HOST, endpoint.hostAddress)
             .putInt(KEY_PORT, endpoint.port)
             .putString(KEY_BASE_URL, endpoint.baseUrl)
+            .putString(KEY_LAST_CONNECTED_URL, endpoint.baseUrl)
             .putBoolean(KEY_MANUAL, endpoint.isManual)
             .putLong(KEY_LAST_SEEN, endpoint.lastSeenAtMillis)
             .apply()
     }
 
     private fun loadCachedEndpoint(): NsdDiscoveryHelper.Endpoint? {
-        val storedBaseUrl = preferences.getString(KEY_BASE_URL, null)
+        val storedBaseUrl = preferences.getString(KEY_LAST_CONNECTED_URL, null)
+            ?: preferences.getString(KEY_BASE_URL, null)
         if (!storedBaseUrl.isNullOrBlank()) {
             val id = preferences.getString(KEY_ID, null).orEmpty()
             val serviceName = preferences.getString(KEY_SERVICE_NAME, null).orEmpty()
@@ -366,6 +377,7 @@ class ConnectionManager(
         private const val PING_PATH = "/api/ping"
         private const val DEFAULT_HEARTBEAT_INTERVAL_MS = 15_000L
         private const val DEFAULT_PING_TIMEOUT_MS = 3_000L
+        private const val DEFAULT_STARTUP_PING_TIMEOUT_MS = 2_000L
         private const val DEFAULT_FAILURE_THRESHOLD = 3
         private const val DISCOVERY_STATE_HOLD_MS = 1_000L
         private const val CONNECTION_PREFS = "lanphoto_connection"
@@ -377,6 +389,7 @@ class ConnectionManager(
         private const val KEY_HOST = "host"
         private const val KEY_PORT = "port"
         private const val KEY_BASE_URL = "base_url"
+        private const val KEY_LAST_CONNECTED_URL = "last_connected_url"
         private const val KEY_MANUAL = "manual"
         private const val KEY_LAST_SEEN = "last_seen"
     }

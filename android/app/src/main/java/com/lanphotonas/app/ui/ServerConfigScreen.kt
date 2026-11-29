@@ -1,0 +1,573 @@
+package com.lanphotonas.app.ui
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.ImageProxy
+import androidx.camera.core.Preview
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.view.PreviewView
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.google.mlkit.vision.barcode.BarcodeScannerOptions
+import com.google.mlkit.vision.barcode.BarcodeScanning
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.common.InputImage
+import com.lanphotonas.app.MainUiState
+import com.lanphotonas.app.NsdDiscoveryHelper
+import com.lanphotonas.app.network.ConnectionState
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.launch
+import org.json.JSONObject
+
+enum class ServerConfigMode {
+    HOME,
+    SCAN,
+    MANUAL,
+}
+
+@Composable
+fun ServerConfigScreen(
+    state: MainUiState,
+    initialMode: ServerConfigMode,
+    onBack: () -> Unit,
+    onConnect: suspend (String) -> Result<NsdDiscoveryHelper.Endpoint>,
+    onConnected: () -> Unit,
+) {
+    var mode by remember(initialMode) { mutableStateOf(initialMode) }
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf("") }
+
+    suspend fun connect(address: String): Boolean {
+        busy = true
+        error = ""
+        return onConnect(address).fold(
+            onSuccess = {
+                busy = false
+                onConnected()
+                true
+            },
+            onFailure = { cause ->
+                busy = false
+                error = cause.message ?: "连接失败"
+                false
+            },
+        )
+    }
+
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = Color(0xFFF2F4EE),
+    ) {
+        Column(Modifier.fillMaxSize()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Color.White)
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(
+                    onClick = {
+                        if (mode == ServerConfigMode.HOME) onBack() else {
+                            mode = ServerConfigMode.HOME
+                            error = ""
+                        }
+                    },
+                ) {
+                    Icon(
+                        Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = "返回",
+                    )
+                }
+                Text(
+                    when (mode) {
+                        ServerConfigMode.HOME -> "服务器连接"
+                        ServerConfigMode.SCAN -> "扫码连接"
+                        ServerConfigMode.MANUAL -> "手动输入地址"
+                    },
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+
+            when (mode) {
+                ServerConfigMode.HOME -> ServerConnectionHome(
+                    state = state,
+                    onScan = { mode = ServerConfigMode.SCAN },
+                    onManual = { mode = ServerConfigMode.MANUAL },
+                )
+
+                ServerConfigMode.SCAN -> {
+                    if (busy) {
+                        ConnectingPanel()
+                    } else {
+                        QrScanner(
+                            onPayload = { payload ->
+                                val address = runCatching {
+                                    parseLanPhotoPayload(payload)
+                                }.getOrElse { cause ->
+                                    error = cause.message ?: "二维码内容无效"
+                                    null
+                                }
+                                if (address != null) {
+                                    scope.launch { connect(address) }
+                                }
+                            },
+                        )
+                    }
+                }
+
+                ServerConfigMode.MANUAL -> ManualConnectionForm(
+                    busy = busy,
+                    error = error,
+                    onConnect = { address ->
+                        scope.launch { connect(address) }
+                    },
+                )
+            }
+
+            if (mode == ServerConfigMode.SCAN && error.isNotBlank()) {
+                Text(
+                    error,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 10.dp),
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ServerConnectionHome(
+    state: MainUiState,
+    onScan: () -> Unit,
+    onManual: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            shape = RoundedCornerShape(24.dp),
+        ) {
+            Column(Modifier.padding(20.dp)) {
+                Text("当前连接", style = MaterialTheme.typography.labelMedium)
+                Text(
+                    when (val connection = state.connectionState) {
+                        is ConnectionState.Connected -> "已连接 ${connection.endpoint.deviceName}"
+                        is ConnectionState.Reconnecting -> connection.reason
+                        is ConnectionState.Disconnected -> connection.reason
+                    },
+                    modifier = Modifier.padding(top = 6.dp),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    state.activeServerUrl.ifBlank { "尚未保存服务器地址" },
+                    modifier = Modifier.padding(top = 4.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        Text(
+            "连接方式",
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+        )
+        Button(
+            onClick = onScan,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp),
+        ) {
+            Text("扫码连接")
+        }
+        OutlinedButton(
+            onClick = onManual,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp),
+        ) {
+            Text("手动输入 IP 与端口")
+        }
+        Text(
+            "优先使用缓存地址静默连接；失败后自动进行一次性 mDNS 扫描。" +
+                "跨网段、热点或 VPN 环境可使用电脑后台生成的二维码。",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun ManualConnectionForm(
+    busy: Boolean,
+    error: String,
+    onConnect: (String) -> Unit,
+) {
+    var ip by remember { mutableStateOf("") }
+    var port by remember { mutableStateOf("8000") }
+    var localError by remember { mutableStateOf("") }
+    val validationError = localError.ifBlank { error }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Text(
+            "输入 Mac 的局域网 IPv4 地址和 LanPhotoNAS 端口。",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        OutlinedTextField(
+            value = ip,
+            onValueChange = {
+                ip = it
+                localError = ""
+            },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("IP 地址") },
+            placeholder = { Text("192.168.1.105") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            singleLine = true,
+        )
+        OutlinedTextField(
+            value = port,
+            onValueChange = {
+                if (it.length <= 5 && it.all(Char::isDigit)) port = it
+                localError = ""
+            },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("端口") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            singleLine = true,
+        )
+        Button(
+            onClick = {
+                val portNumber = port.toIntOrNull()
+                if (!IPV4_REGEX.matches(ip.trim())) {
+                    localError = "请输入有效的 IPv4 地址"
+                } else if (portNumber == null || portNumber !in 1..65535) {
+                    localError = "端口必须在 1～65535 之间"
+                } else {
+                    onConnect("${ip.trim()}:$portNumber")
+                }
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(50.dp),
+            enabled = !busy,
+        ) {
+            if (busy) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(18.dp),
+                    strokeWidth = 2.dp,
+                )
+            } else {
+                Text("测试并连接")
+            }
+        }
+        if (validationError.isNotBlank()) {
+            Text(
+                validationError,
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ConnectingPanel() {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(260.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            CircularProgressIndicator()
+            Spacer(Modifier.height(14.dp))
+            Text("正在测试服务器连接…")
+        }
+    }
+}
+
+@Composable
+@SuppressLint("UnsafeOptInUsageError")
+private fun ColumnScope.QrScanner(onPayload: (String) -> Unit) {
+    val context = LocalContext.current
+    var granted by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.CAMERA,
+            ) == PackageManager.PERMISSION_GRANTED,
+        )
+    }
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { allowed ->
+        granted = allowed
+    }
+    LaunchedEffect(Unit) {
+        if (!granted) permissionLauncher.launch(Manifest.permission.CAMERA)
+    }
+
+    if (!granted) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Icon(
+                Icons.Rounded.Warning,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.error,
+            )
+            Text("扫码需要相机权限")
+            Button(onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) }) {
+                Text("授权相机")
+            }
+        }
+        return
+    }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val previewView = remember {
+        PreviewView(context).apply {
+            scaleType = PreviewView.ScaleType.FILL_CENTER
+            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+        }
+    }
+    val analysisExecutor = remember { Executors.newSingleThreadExecutor() }
+    val mainExecutor = remember { ContextCompat.getMainExecutor(context) }
+    val scanner = remember {
+        BarcodeScanning.getClient(
+            BarcodeScannerOptions.Builder()
+                .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
+                .build(),
+        )
+    }
+    val handled = remember { AtomicBoolean(false) }
+    var cameraError by remember { mutableStateOf("") }
+
+    DisposableEffect(lifecycleOwner, granted) {
+        val providerFuture = ProcessCameraProvider.getInstance(context)
+        var disposed = false
+        providerFuture.addListener(
+            {
+                if (disposed) return@addListener
+                runCatching {
+                    val provider = providerFuture.get()
+                    val preview = Preview.Builder().build().also {
+                        it.surfaceProvider = previewView.surfaceProvider
+                    }
+                    val analysis = ImageAnalysis.Builder()
+                        .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                        .build()
+                        .also { useCase ->
+                            useCase.setAnalyzer(analysisExecutor) { imageProxy ->
+                                analyzeQrImage(
+                                    imageProxy = imageProxy,
+                                    scanner = scanner,
+                                    handled = handled,
+                                    mainExecutor = mainExecutor,
+                                    onPayload = onPayload,
+                                )
+                            }
+                        }
+                    provider.unbindAll()
+                    provider.bindToLifecycle(
+                        lifecycleOwner,
+                        CameraSelector.DEFAULT_BACK_CAMERA,
+                        preview,
+                        analysis,
+                    )
+                }.onFailure { cause ->
+                    cameraError = cause.message ?: "无法启动相机"
+                }
+            },
+            mainExecutor,
+        )
+        onDispose {
+            disposed = true
+            if (providerFuture.isDone) {
+                runCatching { providerFuture.get().unbindAll() }
+            }
+            analysisExecutor.shutdown()
+            scanner.close()
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .weight(1f)
+            .background(Color.Black),
+    ) {
+        AndroidView(
+            factory = { previewView },
+            modifier = Modifier.fillMaxSize(),
+        )
+        if (cameraError.isNotBlank()) {
+            Text(
+                cameraError,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .padding(24.dp)
+                    .background(Color.Black.copy(alpha = 0.68f), RoundedCornerShape(18.dp))
+                    .padding(16.dp),
+                color = Color.White,
+            )
+        }
+        Box(
+            modifier = Modifier
+                .align(Alignment.Center)
+                .fillMaxWidth(0.68f)
+                .aspectRatio(1f)
+                .background(Color.Transparent),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.05f)),
+            )
+            Surface(
+                modifier = Modifier.fillMaxSize(),
+                color = Color.Transparent,
+                border = BorderStroke(2.dp, Color.White),
+                shape = RoundedCornerShape(24.dp),
+            ) {}
+        }
+        Text(
+            "将电脑后台的二维码放入框内",
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 24.dp)
+                .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(20.dp))
+                .padding(horizontal = 16.dp, vertical = 9.dp),
+            color = Color.White,
+            style = MaterialTheme.typography.bodySmall,
+        )
+    }
+}
+
+@SuppressLint("UnsafeOptInUsageError")
+private fun analyzeQrImage(
+    imageProxy: ImageProxy,
+    scanner: com.google.mlkit.vision.barcode.BarcodeScanner,
+    handled: AtomicBoolean,
+    mainExecutor: java.util.concurrent.Executor,
+    onPayload: (String) -> Unit,
+) {
+    val mediaImage = imageProxy.image
+    if (mediaImage == null || handled.get()) {
+        imageProxy.close()
+        return
+    }
+    val input = runCatching {
+        InputImage.fromMediaImage(
+        mediaImage,
+        imageProxy.imageInfo.rotationDegrees,
+        )
+    }.getOrElse {
+        imageProxy.close()
+        return
+    }
+    scanner.process(input)
+        .addOnSuccessListener(mainExecutor) { barcodes ->
+            val payload = barcodes.firstNotNullOfOrNull { it.rawValue }
+            if (payload != null && handled.compareAndSet(false, true)) {
+                onPayload(payload)
+            }
+        }
+        .addOnCompleteListener { imageProxy.close() }
+}
+
+private fun parseLanPhotoPayload(raw: String): String {
+    val json = runCatching { JSONObject(raw) }.getOrElse {
+        throw IllegalArgumentException("二维码不是有效的 JSON")
+    }
+    require(json.optString("protocol") == "lanphoto") {
+        "二维码协议不是 lanphoto"
+    }
+    val ip = json.optString("ip").trim()
+    val port = json.optInt("port", -1)
+    require(IPV4_REGEX.matches(ip)) { "二维码中的 IP 地址无效" }
+    require(port in 1..65535) { "二维码中的端口无效" }
+    // Reuse the same LAN address validation as manual input.
+    NsdDiscoveryHelper.manualEndpoint("$ip:$port")
+    return "$ip:$port"
+}
+
+private val IPV4_REGEX = Regex(
+    "^(25[0-5]|2[0-4]\\d|1?\\d?\\d)(\\.(25[0-5]|2[0-4]\\d|1?\\d?\\d)){3}$",
+)

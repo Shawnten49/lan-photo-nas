@@ -171,6 +171,15 @@ PID 确属本项目，再发送 `SIGTERM` 优雅停止。
 - `POST /api/admin/migrate_to_disk` 支持通过 `folder_name` 将整个文件夹迁移到移动硬盘根目录下的同名文件夹。
 - 冷迁移目标固定为 `/{disk_mount_path}/{username}/{folder_name}/`。
 
+### 4.5 手机连接与跨网段兜底
+
+- `GET /api/system/network_info` 返回当前 Mac 活跃局域网 IPv4、配置端口和设备名，
+  过滤回环、Docker 及常见 VPN/代理虚拟网卡。
+- Web 后台使用该地址生成协议为 `lanphoto` 的 JSON 二维码。
+- Android 启动时优先用缓存地址在 2 秒内请求 `/api/ping`；失败后执行一次性
+  `_lanphoto._tcp.local.` 扫描，并在 5 秒仍无结果时显示扫码/手动输入入口。
+- 主界面不常驻 IP 输入框；“服务器连接”设置页始终提供扫码和手动配置。
+
 ---
 
 ## 5. 给 AI 编程助手的开发约束

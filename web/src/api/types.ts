@@ -125,6 +125,12 @@ export interface DiskMetadata {
   format_version: number;
 }
 
+export interface NetworkInfo {
+  ips: string[];
+  port: number;
+  device_name: string;
+}
+
 export interface DiskCandidate {
   volume_name: string;
   mount_path: string;

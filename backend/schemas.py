@@ -129,6 +129,12 @@ class DiskResponse(BaseModel):
     last_seen_at: Optional[datetime]
 
 
+class NetworkInfoResponse(BaseModel):
+    ips: list[str]
+    port: int
+    device_name: str
+
+
 class DiskCandidateResponse(BaseModel):
     volume_name: str
     mount_path: str

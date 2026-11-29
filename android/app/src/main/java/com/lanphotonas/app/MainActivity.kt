@@ -51,6 +51,8 @@ import com.lanphotonas.app.ui.FolderDetailScreen
 import com.lanphotonas.app.ui.FolderListScreen
 import com.lanphotonas.app.ui.MediaViewerScreen
 import com.lanphotonas.app.ui.LoginScreen
+import com.lanphotonas.app.ui.ServerConfigMode
+import com.lanphotonas.app.ui.ServerConfigScreen
 import com.lanphotonas.app.ui.TimelineScreen
 import com.lanphotonas.app.ui.UnifiedMedia
 import com.lanphotonas.app.upload.UploadTaskUi
@@ -87,31 +89,39 @@ class MainActivity : ComponentActivity() {
                     val state by viewModel.uiState.collectAsStateWithLifecycle()
                     val backupState by backupViewModel.uiState.collectAsStateWithLifecycle()
                     val session by viewModel.authSession.collectAsStateWithLifecycle()
+                    var serverConfigMode by remember {
+                        mutableStateOf<ServerConfigMode?>(null)
+                    }
                     LaunchedEffect(session) {
                         if (session == null) backupViewModel.resetForAccountSwitch()
                     }
                     val activeSession = session
-                    if (activeSession == null) {
+                    val configMode = serverConfigMode
+                    if (configMode != null) {
+                        ServerConfigScreen(
+                            state = state,
+                            initialMode = configMode,
+                            onBack = { serverConfigMode = null },
+                            onConnect = viewModel::connectServer,
+                            onConnected = { serverConfigMode = null },
+                        )
+                    } else if (activeSession == null) {
                         LoginScreen(
                             state = state,
-                            onSelectServer = viewModel::selectServer,
-                            onManualAddressChange = viewModel::updateManualAddress,
-                            onSaveManualServer = viewModel::saveManualServer,
                             onReloadUsers = viewModel::loadAuthUsers,
                             onLogin = viewModel::login,
+                            onOpenServerConfig = { serverConfigMode = it },
                         )
                     } else {
                         AppContent(
                             state = state,
                             backupState = backupState,
                             currentUser = activeSession.user,
+                            onOpenServerConfig = { serverConfigMode = it },
                             onSwitchAccount = {
                                 backupViewModel.resetForAccountSwitch()
                                 viewModel.switchAccount()
                             },
-                            onSelectServer = viewModel::selectServer,
-                            onManualAddressChange = viewModel::updateManualAddress,
-                            onSaveManualServer = viewModel::saveManualServer,
                             onRefreshTimeline = {
                                 viewModel.refreshTimeline()
                                 requestScanPermissions()
@@ -213,10 +223,8 @@ private fun AppContent(
     state: MainUiState,
     backupState: BackupUiState,
     currentUser: AuthUser,
+    onOpenServerConfig: (ServerConfigMode) -> Unit,
     onSwitchAccount: () -> Unit,
-    onSelectServer: (String) -> Unit,
-    onManualAddressChange: (String) -> Unit,
-    onSaveManualServer: () -> Unit,
     onRefreshTimeline: () -> Unit,
     onStartOrPauseBackup: () -> Unit,
     onRetryAllBackups: () -> Unit,
@@ -307,6 +315,11 @@ private fun AppContent(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
+                    TextButton(
+                        onClick = { onOpenServerConfig(ServerConfigMode.HOME) },
+                    ) {
+                        Text("服务器连接")
+                    }
                     TextButton(onClick = onSwitchAccount) {
                         Text("切换账号")
                     }
@@ -349,9 +362,7 @@ private fun AppContent(
                 AppPage.TIMELINE -> TimelineScreen(
                     state = state,
                     onRefresh = onRefreshTimeline,
-                    onSelectServer = onSelectServer,
-                    onManualAddressChange = onManualAddressChange,
-                    onSaveManualServer = onSaveManualServer,
+                    onOpenServerConfig = onOpenServerConfig,
                     onOpenMedia = { items, index ->
                         viewerItems = items
                         viewerIndex = index

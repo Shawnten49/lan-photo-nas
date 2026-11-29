@@ -135,7 +135,7 @@ else
     PYTHON_BIN="$(command -v "$PYTHON_BIN")"
 fi
 
-if ! "$PYTHON_BIN" -c 'import uvicorn, fastapi' >/dev/null 2>&1; then
+if ! "$PYTHON_BIN" -c 'import uvicorn, fastapi, psutil' >/dev/null 2>&1; then
     echo "error: FastAPI/Uvicorn dependencies are missing for $PYTHON_BIN." >&2
     echo "Install them with: $PYTHON_BIN -m pip install -r backend/requirements.txt" >&2
     exit 1

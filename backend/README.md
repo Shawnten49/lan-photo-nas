@@ -32,6 +32,7 @@ backend/
 - Python 3.11 or newer
 - macOS (the disk discovery endpoints read `/Volumes`)
 - `ffmpeg` and `ffprobe`
+- `psutil` (installed from `requirements.txt`) for active LAN interface discovery
 - A filesystem that lets the service create a hidden file in each registered
   external volume
 
@@ -64,6 +65,7 @@ data/
 | Method | Path | Purpose |
 | --- | --- | --- |
 | `GET` | `/api/ping` | Unauthenticated minimal LAN heartbeat (`{"status":"pong"}`) |
+| `GET` | `/api/system/network_info` | Active private IPv4 addresses, configured port and device name |
 | `GET` | `/api/auth/users` | Public family-member cards (`id`, `username`, `display_name`) |
 | `POST` | `/api/auth/login` | Validate PIN and issue a long-lived JWT |
 | `GET` | `/api/auth/me` | Return the current authenticated member |

@@ -15,6 +15,7 @@ Kotlin/Jetpack Compose client foundation for LAN-only media backup.
 - Room
 - WorkManager
 - OkHttp
+- CameraX + Google ML Kit Barcode Scanning
 
 Open the `android/` directory in Android Studio, or build from the repository:
 
@@ -28,6 +29,11 @@ Debug APK:
 ```text
 android/app/build/outputs/apk/debug/app-debug.apk
 ```
+
+Release builds ship only `arm64-v8a` and enable R8 minification plus resource
+shrinking. The current signed APK is approximately 9.1 MB. Keep
+`app/build/outputs/mapping/release/mapping.txt` with every published build for
+future crash deobfuscation.
 
 ## Core structure
 
@@ -49,6 +55,7 @@ android/app/src/main/java/com/lanphotonas/app/
 ├── ui/
 │   ├── TimelineScreen.kt     # Unified local/remote timeline
 │   ├── LoginScreen.kt        # Family member cards and PIN login
+│   ├── ServerConfigScreen.kt # QR scanner + manual server configuration
 │   ├── FolderListScreen.kt   # Two-column cloud folder cards + quick rule
 │   ├── FolderDetailScreen.kt # Media grid for one archive folder
 │   ├── MediaViewerScreen.kt  # Swipe viewer, Coil and Media3
@@ -62,11 +69,18 @@ android/app/src/main/java/com/lanphotonas/app/
 
 ## Network discovery
 
-`NsdDiscoveryHelper` performs a single-shot `_lanphoto._tcp.` discovery. Once
-the Mac address and port resolve, it immediately stops `NsdManager` and saves
-the endpoint in SharedPreferences. `onServiceLost` is deliberately ignored:
-mDNS packet loss during saturated Wi-Fi uploads is not treated as a connection
-failure.
+The four-level connection priority is:
+
+1. Load `last_connected_url` and silently ping it with a 2-second timeout.
+2. If unavailable, perform a one-shot `_lanphoto._tcp.` discovery.
+3. If discovery is still running after 5 seconds, fade in `扫码连接` and
+   `手动输入地址`; neither input is permanently visible on the timeline.
+4. `ServerConfigScreen` provides a CameraX + ML Kit QR scanner and a validated
+   IP/port fallback. Both persist an endpoint only after `/api/ping` succeeds.
+
+Once the Mac address and port resolve, `NsdManager` is stopped immediately.
+`onServiceLost` is deliberately ignored: mDNS packet loss during saturated
+Wi-Fi uploads is not treated as a connection failure.
 
 `ConnectionManager` owns the global `Connected / Reconnecting / Disconnected`
 StateFlow. Every successful business HTTP response resets the failure streak.

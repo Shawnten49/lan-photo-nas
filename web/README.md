@@ -74,6 +74,11 @@ The same-origin deployment used by FastAPI needs no environment variable.
   `Authorization: Bearer` to every API request, and returns to member selection
   on HTTP 401. Media elements append the same token as `access_token` because
   native `<img>` and `<video>` requests cannot set custom headers.
+- The top-bar phone action opens a QR binding modal. It reads active LAN IPv4
+  addresses from `/api/system/network_info`, allows switching between detected
+  interfaces, and encodes
+  `{"protocol":"lanphoto","ip":"...","port":...,"name":"..."}` with
+  `qrcode.vue`.
 - Administrators can create family members and reset their PIN from the
   `家庭成员` page.
 - Administrators can filter timeline, folder cards and archive rules by member.

@@ -1,5 +1,8 @@
 package com.lanphotonas.app.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -7,7 +10,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,19 +31,13 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -55,20 +51,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.lanphotonas.app.MainUiState
-import com.lanphotonas.app.NsdDiscoveryHelper
 import com.lanphotonas.app.network.ConnectionState
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TimelineScreen(
     state: MainUiState,
     modifier: Modifier = Modifier,
     onRefresh: () -> Unit,
-    onSelectServer: (String) -> Unit,
-    onManualAddressChange: (String) -> Unit,
-    onSaveManualServer: () -> Unit,
+    onOpenServerConfig: (ServerConfigMode) -> Unit,
     onOpenMedia: (List<UnifiedMedia>, Int) -> Unit,
     modeHeader: @Composable () -> Unit = {},
     alternateContent: @Composable () -> Unit = {},
@@ -85,7 +77,6 @@ fun TimelineScreen(
             if (state.discovering) "正在发现 Mac…" else "正在重连…"
         is ConnectionState.Disconnected -> connection.reason
     }
-    var showServerSheet by remember { mutableStateOf(false) }
     var diskPrompt by remember { mutableStateOf<UnifiedMedia?>(null) }
 
     if (state.galleryMode == com.lanphotonas.app.GalleryMode.FOLDERS) {
@@ -145,46 +136,97 @@ fun TimelineScreen(
                     }
                 }
 
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { showServerSheet = true },
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                    ),
-                    shape = RoundedCornerShape(18.dp),
+                AnimatedVisibility(
+                    visible = state.connectionState !is ConnectionState.Connected,
+                    enter = fadeIn(),
+                    exit = fadeOut(),
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                onOpenServerConfig(ServerConfigMode.HOME)
+                            },
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surface,
+                        ),
+                        shape = RoundedCornerShape(18.dp),
                     ) {
-                        Box(
-                            Modifier
-                                .size(9.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    connectionColor,
-                                ),
-                        )
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                connectionLabel,
-                                style = MaterialTheme.typography.labelMedium,
-                            )
-                            Text(
-                                state.activeServerUrl.ifBlank { "点击选择或手动输入服务器" },
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        Row(
+                            modifier = Modifier.padding(
+                                horizontal = 14.dp,
+                                vertical = 12.dp,
+                            ),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            if (state.discovering) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp,
+                                )
+                            } else {
+                                Box(
+                                    Modifier
+                                        .size(9.dp)
+                                        .clip(CircleShape)
+                                        .background(connectionColor),
+                                )
+                            }
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    connectionLabel,
+                                    style = MaterialTheme.typography.labelMedium,
+                                )
+                                Text(
+                                    state.activeServerUrl.ifBlank {
+                                        "正在自动寻找同一局域网中的 Mac"
+                                    },
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Icon(
+                                Icons.Rounded.Settings,
+                                contentDescription = "服务器连接设置",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        Icon(
-                            Icons.Rounded.Settings,
-                            contentDescription = "服务器设置",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    }
+                }
+
+                AnimatedVisibility(
+                    visible = state.showConnectionFallback &&
+                        state.connectionState !is ConnectionState.Connected,
+                    enter = fadeIn(),
+                    exit = fadeOut(),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "未找到电脑？",
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        TextButton(
+                            onClick = {
+                                onOpenServerConfig(ServerConfigMode.SCAN)
+                            },
+                        ) {
+                            Text("扫码连接")
+                        }
+                        TextButton(
+                            onClick = {
+                                onOpenServerConfig(ServerConfigMode.MANUAL)
+                            },
+                        ) {
+                            Text("手动输入地址")
+                        }
                     }
                 }
 
@@ -290,26 +332,6 @@ fun TimelineScreen(
                     )
                 }
             }
-        }
-    }
-
-    if (showServerSheet) {
-        ModalBottomSheet(
-            onDismissRequest = { showServerSheet = false },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        ) {
-            ServerSelectionContent(
-                state = state,
-                onSelectServer = {
-                    onSelectServer(it)
-                    showServerSheet = false
-                },
-                onManualAddressChange = onManualAddressChange,
-                onSaveManualServer = {
-                    onSaveManualServer()
-                    showServerSheet = false
-                },
-            )
         }
     }
 
@@ -444,89 +466,6 @@ private fun MediaStatusBadge(
             tint = color,
             modifier = Modifier.size(15.dp),
         )
-    }
-}
-
-@Composable
-private fun ServerSelectionContent(
-    state: MainUiState,
-    onSelectServer: (String) -> Unit,
-    onManualAddressChange: (String) -> Unit,
-    onSaveManualServer: () -> Unit,
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp)
-            .padding(bottom = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Text(
-            "选择 LanPhotoNAS 服务器",
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-        )
-        Text(
-            if (state.discovering) {
-                "正在执行一次性局域网发现…"
-            } else {
-                "地址已缓存，连接状态由 HTTP 心跳维护"
-            },
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        state.endpoints.forEach { endpoint: NsdDiscoveryHelper.Endpoint ->
-            OutlinedButton(
-                onClick = { onSelectServer(endpoint.baseUrl) },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Icon(Icons.AutoMirrored.Rounded.List, contentDescription = null)
-                Spacer(Modifier.size(8.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        endpoint.deviceName,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        endpoint.baseUrl,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-                if (endpoint.baseUrl == state.activeServerUrl) {
-                    Icon(Icons.Rounded.CheckCircle, contentDescription = "当前")
-                }
-            }
-        }
-        if (state.endpoints.isEmpty()) {
-            Text(
-                "未发现自动广播服务，请确认手机与 Mac 在同一局域网。",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        OutlinedTextField(
-            value = state.manualAddress,
-            onValueChange = onManualAddressChange,
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text("手动 IP，例如 192.168.1.10:8000") },
-            singleLine = true,
-        )
-        Button(
-            onClick = onSaveManualServer,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text("保存并连接手动地址")
-        }
-        if (state.busy) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                Text("正在处理媒体…", style = MaterialTheme.typography.bodySmall)
-            }
-        }
     }
 }
 

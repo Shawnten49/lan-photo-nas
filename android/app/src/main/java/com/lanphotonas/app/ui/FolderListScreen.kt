@@ -24,17 +24,12 @@ import androidx.compose.material.icons.automirrored.rounded.List
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Phone
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,8 +43,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.lanphotonas.app.network.MediaFolderDto
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 
 @Composable
 fun FolderListScreen(
@@ -149,7 +142,7 @@ fun FolderListScreen(
     }
 
     if (showCreateRule) {
-        CreateRuleDialog(
+        CreateArchiveRuleDialog(
             onDismiss = { showCreateRule = false },
             onSubmit = { name, start, end, apply ->
                 showCreateRule = false
@@ -235,109 +228,6 @@ private fun FolderCard(
             )
         }
     }
-}
-
-@Composable
-private fun CreateRuleDialog(
-    onDismiss: () -> Unit,
-    onSubmit: (String, String, String, Boolean) -> Unit,
-) {
-    val today = remember { LocalDate.now() }
-    var folderName by remember { mutableStateOf("") }
-    var startDate by remember { mutableStateOf(today.toString()) }
-    var endDate by remember { mutableStateOf(today.toString()) }
-    var applyImmediately by remember { mutableStateOf(true) }
-    var validationError by remember { mutableStateOf("") }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("创建日期事件归档") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
-                    value = folderName,
-                    onValueChange = { folderName = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("文件夹名，如 20261120-北京旅游") },
-                    singleLine = true,
-                )
-                OutlinedTextField(
-                    value = startDate,
-                    onValueChange = { startDate = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("开始日期 YYYY-MM-DD") },
-                    singleLine = true,
-                )
-                OutlinedTextField(
-                    value = endDate,
-                    onValueChange = { endDate = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("结束日期 YYYY-MM-DD") },
-                    singleLine = true,
-                )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Switch(
-                        checked = applyImmediately,
-                        onCheckedChange = { applyImmediately = it },
-                    )
-                    Text(
-                        "立即整理已入库照片",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-                TextButton(
-                    onClick = {
-                        val date = runCatching {
-                            LocalDate.parse(startDate)
-                        }.getOrNull()
-                        if (date != null) {
-                            folderName = date.format(
-                                DateTimeFormatter.ofPattern("yyyyMMdd"),
-                            ) + "-旅行"
-                        }
-                    },
-                ) {
-                    Text("按开始日期生成名称")
-                }
-                if (validationError.isNotBlank()) {
-                    Text(
-                        validationError,
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    validationError = when {
-                        folderName.isBlank() -> "请输入文件夹名称"
-                        runCatching { LocalDate.parse(startDate) }.isFailure ->
-                            "开始日期格式无效"
-                        runCatching { LocalDate.parse(endDate) }.isFailure ->
-                            "结束日期格式无效"
-                        LocalDate.parse(endDate) < LocalDate.parse(startDate) ->
-                            "结束日期不能早于开始日期"
-                        !folderName.startsWith(startDate.replace("-", "")) ->
-                            "文件夹名必须以开始日期开头"
-                        else -> {
-                            onSubmit(folderName, startDate, endDate, applyImmediately)
-                            ""
-                        }
-                    }
-                },
-            ) {
-                Text("创建规则")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("取消") }
-        },
-    )
 }
 
 private fun absoluteFolderCoverUrl(baseUrl: String, path: String): String {

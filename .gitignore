@@ -28,3 +28,6 @@ android/**/build/
 *.apk
 *.aab
 
+# 本地 AI 编程提示与架构契约（不推送到 GitHub）
+AGENTS.md
+

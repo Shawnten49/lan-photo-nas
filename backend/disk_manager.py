@@ -1,15 +1,18 @@
 from __future__ import annotations
 
 import asyncio
+import ctypes
 import json
 import logging
 import os
+import sys
 import tempfile
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+import psutil
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -59,35 +62,49 @@ class ScannedVolume:
 class DiskManager:
     """Discover and register external volumes using an on-disk marker file."""
 
-    def __init__(self, volumes_root: Path | str = Path("/Volumes")) -> None:
-        self.volumes_root = Path(volumes_root)
+    def __init__(
+        self,
+        volumes_root: Path | str | None = None,
+        partitions_provider: Any | None = None,
+    ) -> None:
+        self.volumes_root = Path(
+            volumes_root or ("/Volumes" if sys.platform == "darwin" else "")
+        )
+        self._partitions_provider = partitions_provider or psutil.disk_partitions
 
     def scan_volumes(self) -> list[ScannedVolume]:
         volumes: list[ScannedVolume] = []
         try:
-            entries = sorted(self.volumes_root.iterdir(), key=lambda p: p.name)
+            partitions = self._partitions_provider(all=False)
         except OSError as exc:
-            logger.warning("Cannot scan %s: %s", self.volumes_root, exc)
+            logger.warning("Cannot enumerate disk partitions: %s", exc)
             return volumes
 
-        for volume in entries:
-            if self._is_system_volume(volume):
+        seen_mounts: set[str] = set()
+        for partition in partitions:
+            mount_path = Path(partition.mountpoint)
+            if not self._is_supported_external_partition(mount_path, partition):
                 continue
             try:
-                if not volume.is_dir():
+                resolved = mount_path.resolve(strict=True)
+                if not resolved.is_dir():
                     continue
             except OSError:
                 continue
+            mount_key = os.path.normcase(str(resolved))
+            if mount_key in seen_mounts:
+                continue
+            seen_mounts.add(mount_key)
 
-            metadata = self.read_metadata(volume)
+            metadata = self.read_metadata(resolved)
             volumes.append(
                 ScannedVolume(
-                    volume_name=volume.name,
-                    mount_path=volume,
+                    volume_name=self._volume_name(resolved),
+                    mount_path=resolved,
                     metadata=metadata,
                 )
             )
-        return volumes
+        return sorted(volumes, key=lambda volume: str(volume.mount_path).casefold())
 
     def read_metadata(self, mount_path: Path | str) -> DiskMetadata | None:
         metadata_path = Path(mount_path) / DISK_METADATA_FILENAME
@@ -209,18 +226,30 @@ class DiskManager:
         raw_path = Path(mount_path).expanduser()
         try:
             resolved = raw_path.resolve(strict=True)
-            volumes_root = self.volumes_root.resolve(strict=True)
         except OSError as exc:
             raise DiskManagerError(f"volume does not exist: {mount_path}") from exc
 
-        if resolved.parent != volumes_root:
+        if not resolved.is_dir() or self._is_system_volume(resolved):
+            raise DiskManagerError("system volumes cannot be registered")
+
+        valid_mounts: set[Path] = set()
+        for partition in self._partitions_provider(all=False):
+            partition_path = Path(partition.mountpoint)
+            if not self._is_supported_external_partition(
+                partition_path,
+                partition,
+            ):
+                continue
+            try:
+                valid_mounts.add(partition_path.resolve(strict=True))
+            except OSError:
+                continue
+        if resolved not in valid_mounts:
             raise DiskManagerError(
-                "mount_path must be a direct child of /Volumes"
+                "mount_path must be a mounted external or non-system drive"
             )
         if not resolved.is_dir():
             raise DiskManagerError("mount_path is not a directory")
-        if self._is_system_volume(resolved):
-            raise DiskManagerError("system volumes cannot be registered")
         return resolved
 
     def _write_metadata_atomic(
@@ -235,7 +264,8 @@ class DiskManager:
         temp_path = Path(temp_name)
         fd_owned = True
         try:
-            os.fchmod(fd, 0o600)
+            if hasattr(os, "fchmod"):
+                os.fchmod(fd, 0o600)
             handle = os.fdopen(fd, "w", encoding="utf-8")
             fd_owned = False
             with handle:
@@ -249,6 +279,8 @@ class DiskManager:
                 handle.flush()
                 os.fsync(handle.fileno())
             os.replace(temp_path, target)
+            if sys.platform.startswith("win"):
+                ctypes.windll.kernel32.SetFileAttributesW(str(target), 0x2)
         except (OSError, TypeError, ValueError) as exc:
             raise DiskManagerError(
                 f"cannot write disk metadata to {mount_path}: {exc}"
@@ -261,6 +293,11 @@ class DiskManager:
 
     @staticmethod
     def _is_system_volume(volume: Path) -> bool:
+        if sys.platform.startswith("win"):
+            drive = volume.drive.upper()
+            system_drive = os.getenv("SystemDrive", "C:").upper()
+            return not drive or drive == system_drive
+
         name = volume.name.strip()
         normalized = name.casefold()
         if not name or name.startswith("."):
@@ -270,4 +307,44 @@ class DiskManager:
         if normalized.startswith("com.apple.timemachine"):
             return True
         return normalized in _SYSTEM_VOLUME_NAMES
+
+    def _is_supported_external_partition(
+        self,
+        mount_path: Path,
+        partition: Any,
+    ) -> bool:
+        try:
+            resolved = mount_path.resolve(strict=True)
+        except OSError:
+            return False
+        if self._is_system_volume(resolved):
+            return False
+
+        options = str(getattr(partition, "opts", "")).casefold()
+        if "cdrom" in options or "remote" in options:
+            return False
+
+        if sys.platform == "darwin":
+            try:
+                volumes_root = self.volumes_root.resolve(strict=True)
+            except OSError:
+                return False
+            return resolved.parent == volumes_root
+
+        if sys.platform.startswith("win"):
+            drive = resolved.drive.upper()
+            system_drive = os.getenv("SystemDrive", "C:").upper()
+            return (
+                len(drive) == 2
+                and drive[1] == ":"
+                and drive != system_drive
+            )
+
+        return "removable" in options
+
+    @staticmethod
+    def _volume_name(volume: Path) -> str:
+        if sys.platform.startswith("win") and volume.drive:
+            return volume.drive
+        return volume.name or str(volume)
 

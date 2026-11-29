@@ -9,7 +9,7 @@ import {
   Smartphone,
   Users,
 } from "lucide-vue-next";
-import { computed, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import PhoneConnectionModal from "./PhoneConnectionModal.vue";
 import { useNasStore } from "../stores/nas";
@@ -38,6 +38,14 @@ function logout(): void {
   auth.logout();
   void router.replace("/login");
 }
+
+onMounted(() => {
+  const url = new URL(window.location.href);
+  if (url.searchParams.get("connect") !== "phone") return;
+  phoneConnectionOpen.value = true;
+  url.searchParams.delete("connect");
+  window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
+});
 </script>
 
 <template>

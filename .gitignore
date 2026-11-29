@@ -4,6 +4,7 @@ __pycache__/
 .venv/
 venv/
 backend/venv/
+.build-venv/
 .env
 *.db
 *.db-wal
@@ -34,6 +35,20 @@ android/**/build/
 *.aab
 *.jks
 *.keystore
+
+# Desktop packaging outputs and embedded binaries
+build/
+dist/
+*.dmg
+bin/ffmpeg
+bin/ffprobe
+bin/ffmpeg.exe
+bin/ffprobe.exe
+backend/bin/ffmpeg
+backend/bin/ffprobe
+backend/bin/ffmpeg.exe
+backend/bin/ffprobe.exe
+backend/bin/libs/
 
 # 本地 AI 编程提示与架构契约（不推送到 GitHub）
 AGENTS.md

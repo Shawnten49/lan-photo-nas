@@ -104,6 +104,40 @@ uvicorn main:app --host 0.0.0.0 --port 8000
 
 ---
 
+## 🖥 桌面客户端（macOS / Windows）
+
+桌面版内置 FastAPI、Vue 静态页面以及 `ffmpeg` / `ffprobe`，启动后驻留系统托盘：
+
+```bash
+# macOS：生成 dist/LanPhotoNAS.app，默认同时生成 DMG
+./build_mac.sh
+
+# Windows：在 Windows 环境执行，生成 dist\LanPhotoNAS.exe
+build_win.bat
+```
+
+构建前请将**自包含静态**的 FFmpeg 二进制放入 `bin/`：
+
+- macOS：`bin/ffmpeg`、`bin/ffprobe`
+- Windows：`bin/ffmpeg.exe`、`bin/ffprobe.exe`
+
+macOS 构建脚本会拒绝链接 `/opt/homebrew` 或 `/usr/local` 动态库的 FFmpeg，以防生成仍需开发环境的伪独立包。
+
+用户数据默认位于：
+
+- macOS：`~/Library/Application Support/LanPhotoNAS/`
+- Windows：`%LOCALAPPDATA%\LanPhotoNAS\`
+
+可在该目录的 `settings.json` 中设置自定义存储根目录：
+
+```json
+{
+  "storage_root": "D:\\LanPhotoNASData"
+}
+```
+
+桌面入口支持单实例锁、托盘菜单、优雅停止 Uvicorn、macOS `LSUIElement` 状态栏模式，以及无控制台 Windows 启动。
+
 ## 🔒 隐私与安全说明
 * 本项目设计初衷为**纯内网运行**，所有照片原图、缩略图及元数据均存储在个人设备中，不依赖任何第三方云服务。
 * 若需将代码推送至公开仓库，请务必确认根目录 `.gitignore` 已包含 `data/`、`*.db`、`*.keystore` 等敏感条目。

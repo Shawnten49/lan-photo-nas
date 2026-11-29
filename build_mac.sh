@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$ROOT_DIR"
+
+PYTHON_BIN="${PYTHON_BIN:-$ROOT_DIR/.venv/bin/python}"
+if [[ ! -x "$PYTHON_BIN" ]]; then
+    PYTHON_BIN="$(command -v python3.11 || command -v python3.12 || command -v python3)"
+fi
+
+if [[ -z "${PYTHON_BIN:-}" ]] || [[ ! -x "$PYTHON_BIN" ]]; then
+    echo "error: Python 3.11+ was not found." >&2
+    exit 1
+fi
+
+echo "[1/5] Building Vue management UI"
+cd "$ROOT_DIR/web"
+npm ci
+npm run build
+cd "$ROOT_DIR"
+
+echo "[2/5] Installing desktop build dependencies"
+"$PYTHON_BIN" -m pip install -r requirements-desktop.txt
+
+echo "[3/5] Preparing bundled ffmpeg/ffprobe"
+BIN_DIR="$ROOT_DIR/backend/bin"
+mkdir -p "$BIN_DIR"
+prepare_binary() {
+    local name="$1"
+    local override_var="$2"
+    local target="$BIN_DIR/$name"
+    if [[ ! -x "$target" ]]; then
+        local source="${!override_var:-}"
+        if [[ -z "$source" ]]; then
+            source="$(command -v "$name" || true)"
+        fi
+        if [[ -z "$source" ]] || [[ ! -f "$source" ]]; then
+            echo "error: $name was not found." >&2
+            echo "Set $override_var=/path/to/static/$name and retry." >&2
+            exit 1
+        fi
+        cp -L "$source" "$target"
+    fi
+    chmod +x "$target"
+}
+prepare_binary ffmpeg FFMPEG_BIN_PATH
+prepare_binary ffprobe FFPROBE_BIN_PATH
+
+if otool -L "$BIN_DIR/ffmpeg" | grep -Eq '(/opt/homebrew|/usr/local)/' ||
+    otool -L "$BIN_DIR/ffprobe" | grep -Eq '(/opt/homebrew|/usr/local)/'; then
+    DYLIBBUNDLER="${DYLIBBUNDLER:-$(command -v dylibbundler || true)}"
+    if [[ -z "$DYLIBBUNDLER" ]]; then
+        echo "error: FFmpeg has external Homebrew dependencies and dylibbundler is unavailable." >&2
+        echo "Install it with: brew install dylibbundler" >&2
+        exit 1
+    fi
+    echo "Bundling FFmpeg dynamic libraries into backend/bin/libs"
+    "$DYLIBBUNDLER" \
+        -od \
+        -b \
+        -x "$BIN_DIR/ffmpeg" \
+        -x "$BIN_DIR/ffprobe" \
+        -d "$BIN_DIR/libs" \
+        -p "@executable_path/libs/"
+fi
+
+if otool -L "$BIN_DIR/ffmpeg" | grep -Eq '(/opt/homebrew|/usr/local)/' ||
+    otool -L "$BIN_DIR/ffprobe" | grep -Eq '(/opt/homebrew|/usr/local)/'; then
+    echo "error: FFmpeg dependency rewriting failed." >&2
+    exit 1
+fi
+
+echo "[4/5] Running PyInstaller"
+"$PYTHON_BIN" -m PyInstaller --noconfirm --clean LanPhotoNAS.spec
+
+echo "[5/5] Signing application bundle"
+if command -v codesign >/dev/null 2>&1; then
+    codesign --force --deep --sign - "$ROOT_DIR/dist/LanPhotoNAS.app"
+fi
+
+if [[ "${CREATE_DMG:-1}" == "1" ]]; then
+    echo "[optional] Creating DMG"
+    hdiutil create \
+        -volname "LanPhotoNAS" \
+        -srcfolder "$ROOT_DIR/dist/LanPhotoNAS.app" \
+        -ov \
+        -format UDZO \
+        "$ROOT_DIR/dist/LanPhotoNAS.dmg"
+fi
+
+echo "Build complete:"
+echo "  App: $ROOT_DIR/dist/LanPhotoNAS.app"
+if [[ "${CREATE_DMG:-1}" == "1" ]]; then
+    echo "  DMG: $ROOT_DIR/dist/LanPhotoNAS.dmg"
+fi

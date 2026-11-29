@@ -1,0 +1,4 @@
+-r backend/requirements.txt
+pystray>=0.19.5,<1.0
+pyinstaller>=6.11,<7.0
+pyinstaller-hooks-contrib>=2025.1

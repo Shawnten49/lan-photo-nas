@@ -172,6 +172,7 @@ cd "$ROOT_DIR"
 printf 'Starting LanPhotoNAS on port %s...\n' "$PORT"
 printf 'Python: %s\n' "$("$PYTHON_BIN" --version 2>&1)"
 
+export LANPHOTO_DATA_DIR="${LANPHOTO_DATA_DIR:-$ROOT_DIR/data}"
 export LANPHOTO_PORT="$PORT"
 : >"$LOG_FILE"
 APP_PID="$("$PYTHON_BIN" -c '

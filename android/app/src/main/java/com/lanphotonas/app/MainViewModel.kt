@@ -10,6 +10,7 @@ import com.lanphotonas.app.network.AuthSession
 import com.lanphotonas.app.network.AuthUser
 import com.lanphotonas.app.network.ConnectionState
 import com.lanphotonas.app.ui.UnifiedMedia
+import com.lanphotonas.app.ui.mergeFolderTimeline
 import com.lanphotonas.app.ui.mergeTimeline
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -42,7 +43,6 @@ data class MainUiState(
     val selectedFolder: MediaFolderDto? = null,
     val folderItems: List<UnifiedMedia> = emptyList(),
     val folderDetailLoading: Boolean = false,
-    val downloadInProgress: String? = null,
     val message: String = "",
     val error: String = "",
     val authUsers: List<AuthUser> = emptyList(),
@@ -253,7 +253,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun openFolder(folder: MediaFolderDto) {
         val baseUrl = _uiState.value.activeServerUrl
-        if (baseUrl.isBlank()) return
+        if (baseUrl.isBlank() || folder.folderName.isBlank()) return
         viewModelScope.launch {
             _uiState.update {
                 it.copy(
@@ -265,12 +265,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 val remote = container.api.getFolderTimeline(
                     baseUrl,
-                    folder.folderName,
+                    folder.folderName.trim(),
                 )
                 val local = dao.getAllIndexedMedia()
                 _uiState.update {
                     it.copy(
-                        folderItems = mergeTimeline(local, remote, baseUrl),
+                        // A custom event folder cannot be inferred for phone-only
+                        // media. Folder details therefore use only the media
+                        // explicitly returned for this server-side folder.
+                        folderItems = mergeFolderTimeline(local, remote, baseUrl),
                         folderDetailLoading = false,
                     )
                 }
@@ -374,41 +377,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
             } finally {
                 _uiState.update { it.copy(busy = false) }
-            }
-        }
-    }
-
-    fun downloadMedia(media: UnifiedMedia) {
-        val remote = media.remote ?: run {
-            _uiState.update { it.copy(error = "手机本地文件无需重复下载") }
-            return
-        }
-        if (remote.storageType == "external_disk" && !remote.isOnline) {
-            _uiState.update {
-                it.copy(
-                    error = "该原图位于移动硬盘 ${remote.diskName.orEmpty()}，请接入后重试",
-                )
-            }
-            return
-        }
-        val baseUrl = _uiState.value.activeServerUrl
-        viewModelScope.launch {
-            _uiState.update {
-                it.copy(downloadInProgress = media.fileName, error = "")
-            }
-            try {
-                container.mediaDownloader.download(baseUrl, remote)
-                _uiState.update {
-                    it.copy(message = "原图已保存到手机相册：${media.fileName}")
-                }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                _uiState.update {
-                    it.copy(error = error.message ?: "下载原图失败")
-                }
-            } finally {
-                _uiState.update { it.copy(downloadInProgress = null) }
             }
         }
     }

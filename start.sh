@@ -84,6 +84,33 @@ fi
 
 if command -v lsof >/dev/null 2>&1 &&
     lsof -nP -iTCP:"$PORT" -sTCP:LISTEN >/dev/null 2>&1; then
+    port_pid="$(lsof -tiTCP:"$PORT" -sTCP:LISTEN 2>/dev/null || true)"
+    port_pid="${port_pid%%$'\n'*}"
+    port_command="$(ps -p "$port_pid" -o command= -ww 2>/dev/null || true)"
+    port_cwd=""
+    if command -v lsof >/dev/null 2>&1; then
+        cwd_output="$(lsof -a -p "$port_pid" -d cwd -Fn 2>/dev/null || true)"
+        port_cwd="$(sed -n 's/^n//p' <<<"$cwd_output")"
+        port_cwd="${port_cwd%%$'\n'*}"
+    fi
+    if [[ "$port_command" == *"-m uvicorn backend.main:app"* ]] &&
+        [[ "$port_cwd" == "$ROOT_DIR" ]]; then
+        printf '%s\n' "$port_pid" >"$PID_FILE"
+        printf '%s\n' "$PORT" >"$PORT_FILE"
+        caffeinate_pid="$(
+            ps -axo pid=,command= 2>/dev/null |
+                awk -v target="-w $port_pid" '
+                    index($0, "caffeinate") && index($0, target) { print $1 }
+                ' |
+                sed -n '1p'
+        )"
+        if [[ "$caffeinate_pid" =~ ^[0-9]+$ ]]; then
+            printf '%s\n' "$caffeinate_pid" >"$CAFFEINATE_PID_FILE"
+        fi
+        echo "LanPhotoNAS is already running (PID $port_pid, port $PORT)."
+        echo "Recovered missing runtime PID files; run ./stop.sh to stop it."
+        exit 1
+    fi
     echo "error: port $PORT is already in use." >&2
     exit 1
 fi

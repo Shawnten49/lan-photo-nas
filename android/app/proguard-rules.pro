@@ -36,6 +36,9 @@
 # WorkManager reconstructs workers from their class name and constructor.
 -keep class com.lanphotonas.app.upload.ChunkedUploadWorker { *; }
 
+# ViewModelProvider creates these through reflection.
+-keep class com.lanphotonas.app.**ViewModel { *; }
+
 # Kotlin, coroutines and common JVM contracts.
 -keepclasseswithmembernames,includedescriptorclasses class * {
     native <methods>;

@@ -54,7 +54,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(
     title="LanPhotoNAS",
-    version="0.3.0",
+    version="0.3.2",
     lifespan=lifespan,
 )
 app.include_router(upload.router)

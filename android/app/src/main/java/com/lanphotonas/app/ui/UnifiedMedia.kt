@@ -113,6 +113,28 @@ fun mergeTimeline(
     return merged.values.sortedByDescending { it.takenAtMillis }
 }
 
+/**
+ * Folder details are server-scoped. Phone-only media has no reliable mapping to
+ * a custom event folder, so it must not be appended to every folder view.
+ */
+fun mergeFolderTimeline(
+    localMedia: List<LocalMediaEntity>,
+    remoteMedia: List<MediaItemDto>,
+    baseUrl: String,
+): List<UnifiedMedia> {
+    val remoteHashes = remoteMedia.mapTo(hashSetOf()) {
+        it.fileHash.lowercase()
+    }
+    val matchingLocalMedia = localMedia.filter { local ->
+        local.fileHash?.lowercase() in remoteHashes
+    }
+    return mergeTimeline(
+        localMedia = matchingLocalMedia,
+        remoteMedia = remoteMedia,
+        baseUrl = baseUrl,
+    )
+}
+
 fun groupByLocalDate(items: List<UnifiedMedia>): List<MediaDateGroup> {
     val zone = ZoneId.systemDefault()
     return items

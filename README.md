@@ -48,6 +48,10 @@ LanPhotoNAS/
 `.run/lanphotonas.log`，并通过 `/api/health` 确认启动成功。`stop.sh` 会先验证
 PID 确属本项目，再发送 `SIGTERM` 优雅停止。
 
+如果 `.run` 下的 PID 文件意外丢失，`start.sh` 会根据监听端口、项目工作目录和
+`uvicorn backend.main:app` 启动参数恢复 PID 文件；`stop.sh` 也会执行同样的安全
+进程发现，避免出现“服务正在运行但 PID 文件不存在”时无法停服。
+
 `-k` / `--keep-awake` 会启动 `caffeinate -ims -w <服务 PID>`，在 LanPhotoNAS
 运行期间阻止系统空闲休眠和磁盘休眠。`caffeinate` 的 PID 记录在
 `.run/lanphotonas.caffeinate.pid`，执行 `stop.sh` 时会同时结束该进程。

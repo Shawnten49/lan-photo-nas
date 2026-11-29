@@ -3,7 +3,6 @@ package com.lanphotonas.app
 import android.Manifest
 import android.app.Activity
 import android.content.IntentSender
-import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.os.StrictMode
@@ -42,7 +41,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
 import com.lanphotonas.app.network.AuthUser
@@ -60,19 +58,11 @@ import com.lanphotonas.app.upload.UploadTaskUi
 class MainActivity : ComponentActivity() {
     private val viewModel: MainViewModel by viewModels()
     private val backupViewModel: BackupViewModel by viewModels()
-    private var pendingDownload: UnifiedMedia? = null
 
     private val scanPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
     ) {
         viewModel.scanMedia()
-    }
-    private val writePermissionLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestPermission(),
-    ) { granted ->
-        val pending = pendingDownload
-        pendingDownload = null
-        if (granted && pending != null) viewModel.downloadMedia(pending)
     }
     private val deleteRequestLauncher = registerForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult(),
@@ -144,7 +134,6 @@ class MainActivity : ComponentActivity() {
                                 viewModel.refreshFolders()
                             },
                             onReleaseSpace = backupViewModel::requestReleaseSpace,
-                            onDownloadMedia = ::downloadMedia,
                             onSetGalleryMode = viewModel::setGalleryMode,
                             onOpenFolder = viewModel::openFolder,
                             onCloseFolder = viewModel::closeFolder,
@@ -195,22 +184,6 @@ class MainActivity : ComponentActivity() {
         )
     }
 
-    private fun downloadMedia(media: UnifiedMedia) {
-        if (
-            Build.VERSION.SDK_INT <= Build.VERSION_CODES.P &&
-            ContextCompat.checkSelfPermission(
-                this,
-                Manifest.permission.WRITE_EXTERNAL_STORAGE,
-            ) != PackageManager.PERMISSION_GRANTED
-        ) {
-            pendingDownload = media
-            writePermissionLauncher.launch(
-                Manifest.permission.WRITE_EXTERNAL_STORAGE,
-            )
-            return
-        }
-        viewModel.downloadMedia(media)
-    }
 }
 
 private enum class AppPage {
@@ -235,7 +208,6 @@ private fun AppContent(
     onBackupScreenOpened: () -> Unit,
     onBackupCompleted: () -> Unit,
     onReleaseSpace: () -> Unit,
-    onDownloadMedia: (UnifiedMedia) -> Unit,
     onSetGalleryMode: (GalleryMode) -> Unit,
     onOpenFolder: (com.lanphotonas.app.network.MediaFolderDto) -> Unit,
     onCloseFolder: () -> Unit,
@@ -277,12 +249,10 @@ private fun AppContent(
             MediaViewerScreen(
                 items = viewerItems,
                 initialIndex = viewerIndex ?: 0,
-                state = state,
                 onClose = {
                     viewerIndex = null
                     viewerItems = emptyList()
                 },
-                onDownload = onDownloadMedia,
             )
             SnackbarHost(
                 hostState = snackbarHostState,

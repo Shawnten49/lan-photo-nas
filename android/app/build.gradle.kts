@@ -27,8 +27,8 @@ android {
         applicationId = "com.lanphotonas.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 9
-        versionName = "0.3.1"
+        versionCode = 13
+        versionName = "0.3.5"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
@@ -140,6 +140,7 @@ dependencies {
     implementation("androidx.compose.foundation:foundation:$composeUiVersion")
     implementation("androidx.compose.material3:material3:$composeMaterial3Version")
     implementation("androidx.compose.material:material-icons-core:$composeUiVersion")
+    implementation("androidx.compose.material:material-icons-extended:$composeUiVersion")
     implementation("androidx.compose.ui:ui-tooling-preview:$composeUiVersion")
     debugImplementation("androidx.compose.ui:ui-tooling:$composeUiVersion")
 

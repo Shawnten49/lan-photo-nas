@@ -64,11 +64,14 @@ async def media_timeline(
     media_type: Annotated[
         Optional[Literal["image", "video"]], Query()
     ] = None,
-    folder_name: Annotated[Optional[str], Query(min_length=1, max_length=255)] = None,
+    folder_name: Annotated[Optional[str], Query(max_length=255)] = None,
     user_id: Annotated[Optional[int], Query(gt=0)] = None,
     session: AsyncSession = Depends(get_session),
     current_user: User = Depends(get_current_user),
 ) -> TimelineResponse:
+    normalized_folder_name = folder_name.strip() if folder_name else None
+    if not normalized_folder_name:
+        normalized_folder_name = None
     start, end = _time_bounds(year=year, month=month, day=day)
     query = select(MediaItem)
     count_query = select(func.count()).select_from(MediaItem)
@@ -81,8 +84,8 @@ async def media_timeline(
         conditions.append(MediaItem.storage_type == storage_type)
     if media_type is not None:
         conditions.append(MediaItem.media_type == media_type)
-    if folder_name is not None:
-        conditions.append(MediaItem.folder_name == folder_name)
+    if normalized_folder_name is not None:
+        conditions.append(MediaItem.folder_name == normalized_folder_name)
     if conditions:
         query = query.where(*conditions)
         count_query = count_query.where(*conditions)
@@ -110,7 +113,7 @@ async def media_timeline(
         month=month,
         day=day,
         storage_type=storage_type,
-        folder_name=folder_name,
+        folder_name=normalized_folder_name,
     )
 
 

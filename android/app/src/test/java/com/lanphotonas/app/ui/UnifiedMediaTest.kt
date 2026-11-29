@@ -54,6 +54,27 @@ class UnifiedMediaTest {
         assertEquals("content://media/external/images/media/9", merged.single().rawUrl)
     }
 
+    @Test
+    fun folderTimelineDoesNotAppendUnrelatedPhoneOnlyMedia() {
+        val remoteHash = "d".repeat(64)
+        val folderItems = mergeFolderTimeline(
+            localMedia = listOf(
+                localMedia(remoteHash, BACKUP_BACKED_UP),
+                localMedia("e".repeat(64), BACKUP_NOT_BACKED_UP),
+            ),
+            remoteMedia = listOf(remoteMedia(remoteHash, online = true)),
+            baseUrl = "http://192.168.1.10:8000",
+        )
+
+        assertEquals(1, folderItems.size)
+        assertEquals(remoteHash, folderItems.single().fileHash)
+        assertEquals(
+            "content://media/external/images/media/9",
+            folderItems.single().localUri,
+        )
+        assertEquals(UnifiedMediaState.ARCHIVED_DISK_ONLINE, folderItems.single().state)
+    }
+
     private fun localMedia(hash: String, backupState: String): LocalMediaEntity =
         LocalMediaEntity(
             uri = "content://media/external/images/media/9",

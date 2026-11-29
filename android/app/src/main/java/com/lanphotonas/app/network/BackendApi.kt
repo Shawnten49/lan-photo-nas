@@ -147,7 +147,7 @@ class BackendApi(
         authStore.session.value?.user?.id?.let { accountId ->
             urlBuilder.addQueryParameter("user_id", accountId.toString())
         }
-        folderName?.takeIf { it.isNotBlank() }?.let {
+        folderName?.trim()?.takeIf { it.isNotBlank() }?.let {
             urlBuilder.addQueryParameter("folder_name", it)
         }
         val url = urlBuilder.build()
@@ -205,7 +205,9 @@ class BackendApi(
                     MediaFolderDto(
                         folderName = item.getString("folder_name"),
                         coverMediaId = item.getLong("cover_media_id"),
-                        coverThumbUrl = item.getString("cover_thumb_url"),
+                        coverThumbUrl = authStore.authorizedAssetUrl(
+                            item.getString("cover_thumb_url"),
+                        ),
                         coverMediaType = item.getString("cover_media_type"),
                         mediaCount = item.getInt("media_count"),
                         totalSize = item.getLong("total_size"),

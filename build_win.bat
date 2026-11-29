@@ -2,7 +2,7 @@
 setlocal EnableExtensions
 cd /d "%~dp0"
 
-echo [1/5] Building Vue management UI
+echo [1/6] Building Vue management UI
 pushd web
 call npm ci
 if errorlevel 1 goto :error
@@ -17,18 +17,23 @@ if errorlevel 1 (
     set "PYTHON_CMD=py -3.11"
 )
 
-echo [2/5] Creating build environment
-if not exist ".build-venv\Scripts\python.exe" (
-    %PYTHON_CMD% -m venv .build-venv
+echo [2/6] Preparing Python build environment
+if exist "venv\Scripts\python.exe" (
+    set "BUILD_VENV=venv"
+) else (
+    set "BUILD_VENV=.build-venv"
+)
+if not exist "%BUILD_VENV%\Scripts\python.exe" (
+    %PYTHON_CMD% -m venv "%BUILD_VENV%"
     if errorlevel 1 goto :error
 )
-call ".build-venv\Scripts\activate.bat"
+call "%BUILD_VENV%\Scripts\activate.bat"
 python -m pip install --upgrade pip
 if errorlevel 1 goto :error
 python -m pip install -r requirements-desktop.txt
 if errorlevel 1 goto :error
 
-echo [3/5] Preparing bundled ffmpeg.exe/ffprobe.exe
+echo [3/6] Preparing bundled ffmpeg.exe/ffprobe.exe
 if not exist "backend\bin" mkdir "backend\bin"
 if not exist "backend\bin\ffmpeg.exe" (
     if defined FFMPEG_EXE (
@@ -62,12 +67,20 @@ if not exist "backend\bin\ffprobe.exe" (
     goto :error
 )
 
-echo [4/5] Running PyInstaller
+echo [4/6] Building single-file package
+set "LANPHOTO_BUILD_MODE=onefile"
 python -m PyInstaller --noconfirm --clean LanPhotoNAS.spec
 if errorlevel 1 goto :error
 
-echo [5/5] Build complete
+echo [5/6] Building folder package
+set "LANPHOTO_BUILD_MODE=onedir"
+python -m PyInstaller --noconfirm --clean LanPhotoNAS.spec
+if errorlevel 1 goto :error
+set "LANPHOTO_BUILD_MODE="
+
+echo [6/6] Build complete
 echo EXE: %CD%\dist\LanPhotoNAS.exe
+echo Folder: %CD%\dist\LanPhotoNAS\LanPhotoNAS.exe
 exit /b 0
 
 :error

@@ -24,6 +24,7 @@ from .app_paths import (
     APP_NAME,
     StorageConfigurationError,
     get_app_config_dir,
+    get_resource_path,
     get_user_data_dir,
 )
 
@@ -204,12 +205,14 @@ def build_tray_icon(
         pystray.MenuItem("打开本地数据文件夹", open_data),
         pystray.MenuItem("退出 LanPhotoNAS", exit_app),
     )
-    return pystray.Icon(
-        APP_NAME,
-        create_tray_image(),
-        APP_NAME,
-        menu,
-    )
+    tray_icon_source: Image.Image
+    tray_icon_path = get_resource_path("assets/LanPhotoNAS.ico")
+    if tray_icon_path.is_file():
+        with Image.open(tray_icon_path) as source:
+            tray_icon_source = source.copy()
+    else:
+        tray_icon_source = create_tray_image()
+    return pystray.Icon(APP_NAME, tray_icon_source, APP_NAME, menu)
 
 
 def create_tray_image(size: int = 64) -> Image.Image:
@@ -274,9 +277,12 @@ def configure_logging(data_dir: Path) -> None:
     root_logger.addHandler(handler)
     root_logger.setLevel(logging.INFO)
 
-    if sys.stdout is None:
+    # Windowed PyInstaller builds have no console streams. Replace them even
+    # when a bootloader provides placeholder objects so Uvicorn and libraries
+    # cannot write to an invalid Windows console handle.
+    if sys.stdout is None or getattr(sys, "frozen", False):
         sys.stdout = LogStream(logger, "stdout")
-    if sys.stderr is None:
+    if sys.stderr is None or getattr(sys, "frozen", False):
         sys.stderr = LogStream(logger, "stderr")
     logger.info("Logging to %s", log_path)
 

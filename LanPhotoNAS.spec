@@ -1,4 +1,5 @@
 # -*- mode: python ; coding: utf-8 -*-
+import os
 from pathlib import Path
 import sys
 
@@ -13,6 +14,9 @@ APP_NAME = "LanPhotoNAS"
 PROJECT_ROOT = Path(SPECPATH).resolve()
 WEB_DIST = PROJECT_ROOT / "web" / "dist"
 BIN_DIR = PROJECT_ROOT / "backend" / "bin"
+ASSETS_DIR = PROJECT_ROOT / "assets"
+ICON_PATH = PROJECT_ROOT / "assets" / "LanPhotoNAS.ico"
+BUILD_ONEDIR = os.getenv("LANPHOTO_BUILD_MODE", "onefile").casefold() == "onedir"
 
 if not (WEB_DIST / "index.html").is_file():
     raise SystemExit(
@@ -32,6 +36,7 @@ for required_binary in (ffmpeg_name, ffprobe_name):
 datas = [
     (str(WEB_DIST), "web_dist"),
     (str(BIN_DIR), "bin"),
+    (str(ASSETS_DIR), "assets"),
 ]
 datas += collect_data_files("pillow_heif")
 datas += collect_data_files("zeroconf")
@@ -125,20 +130,49 @@ if sys.platform == "darwin":
         },
     )
 else:
-    executable = EXE(
-        pyz,
-        analysis.scripts,
-        analysis.binaries,
-        analysis.datas,
-        [],
-        name=APP_NAME,
-        debug=False,
-        bootloader_ignore_signals=False,
-        strip=False,
-        upx=False,
-        console=False,
-        disable_windowed_traceback=False,
-        target_arch=None,
-        codesign_identity=None,
-        entitlements_file=None,
-    )
+    icon = str(ICON_PATH) if ICON_PATH.is_file() else None
+    if BUILD_ONEDIR:
+        executable = EXE(
+            pyz,
+            analysis.scripts,
+            [],
+            exclude_binaries=True,
+            name=APP_NAME,
+            debug=False,
+            bootloader_ignore_signals=False,
+            strip=False,
+            upx=False,
+            console=False,
+            disable_windowed_traceback=False,
+            target_arch=None,
+            codesign_identity=None,
+            entitlements_file=None,
+            icon=icon,
+        )
+        collection = COLLECT(
+            executable,
+            analysis.binaries,
+            analysis.datas,
+            strip=False,
+            upx=False,
+            name=APP_NAME,
+        )
+    else:
+        executable = EXE(
+            pyz,
+            analysis.scripts,
+            analysis.binaries,
+            analysis.datas,
+            [],
+            name=APP_NAME,
+            debug=False,
+            bootloader_ignore_signals=False,
+            strip=False,
+            upx=False,
+            console=False,
+            disable_windowed_traceback=False,
+            target_arch=None,
+            codesign_identity=None,
+            entitlements_file=None,
+            icon=icon,
+        )

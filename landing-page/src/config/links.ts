@@ -1,22 +1,19 @@
 /**
  * 官网统一外链配置
  *
- * 上线前请将下载地址、购买地址与售后信息替换为真实值。
- * 下载地址建议直接使用对象存储或稳定网盘的公开直链。
+ * 安装包不再暴露公开直链，下载统一经过 Pages Function 获取一次性票据。
  */
-export const DOWNLOAD_URLS = {
-  macOS: "https://your-download-host.example/LanPhotoNAS-macOS-universal.dmg",
-  Windows: "https://your-download-host.example/LanPhotoNAS-Windows-x64.exe",
-  Android: "https://your-download-host.example/LanPhotoNAS-Android.apk",
-} as const;
+export type DownloadPlatformId = "macos" | "windows" | "android";
 
-export const PURCHASE_URL = "https://your-store-link.example/lanphotonas-pro";
+export const DOWNLOAD_REQUEST_ENDPOINT = "/api/download/start";
+
+export const PURCHASE_URL = "https://mbd.pub/o/bread/YZaWmppvaQ==";
 
 export const PERSONAL_HOME_URL = "https://www.shawn99.top/";
 
 export const SUPPORT_CONTACT = {
-  wechat: "LanPhotoNAS 售后（请替换）",
-  email: "support@example.com",
+  wechat: "Shuffle_s",
+  email: "1633538293@qq.com",
 } as const;
 
 export const SYSTEM_REQUIREMENTS = {

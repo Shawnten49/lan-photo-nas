@@ -19,6 +19,20 @@ npm run preview
 
 Vite 默认将静态产物输出到 `landing-page/dist/`。
 
+## Cloudflare 受控下载
+
+下载按钮不再使用公开对象存储直链。官网会调用同域 Pages Function 创建一次性
+票据，再由 `dl.shawn99.top` 的 Cloudflare Worker 从私有 R2 返回安装包。
+
+相关代码：
+
+- `functions/api/download/start.ts`
+- `src/composables/useDownloadGuard.ts`
+- `../cloudflare/download-gateway/`
+
+包含账号配置、D1 迁移、R2 上传、Pages 绑定和验证步骤的完整说明见
+[`../cloudflare/README.md`](../cloudflare/README.md)。
+
 ## 替换产品截图
 
 电脑端与手机端设备壳已拆分为 `src/components/ProductShells.vue`。向组件传入图片地址即可替换 CSS 占位界面：

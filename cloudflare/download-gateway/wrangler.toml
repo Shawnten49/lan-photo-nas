@@ -1,0 +1,14 @@
+name = "lanphotonas-download-gateway"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DOWNLOAD_DB"
+database_name = "lanphotonas-downloads"
+database_id = "98bf969f-6911-424d-aa9c-09a2c53f077a"
+migrations_dir = "migrations"
+
+[[r2_buckets]]
+binding = "DOWNLOADS"
+bucket_name = "app"

@@ -6,60 +6,92 @@ import {
   ChevronDown,
   Download,
   LockKeyhole,
+  LoaderCircle,
   Monitor,
   Network,
   ScanQrCode,
   ShieldCheck,
   Smartphone,
   Sparkles,
+  TriangleAlert,
   Wifi,
 } from "lucide-vue-next";
 import QrcodeVue from "qrcode.vue";
-import { onMounted, ref } from "vue";
-import { DOWNLOAD_URLS, SYSTEM_REQUIREMENTS } from "../config/links";
+import { computed, onMounted, ref } from "vue";
+import { SYSTEM_REQUIREMENTS, type DownloadPlatformId } from "../config/links";
+import { useDownloadGuard } from "../composables/useDownloadGuard";
 
-type Platform = keyof typeof DOWNLOAD_URLS;
-
-const recommendedPlatform = ref<Platform | null>(null);
+const recommendedPlatform = ref<DownloadPlatformId | null>(null);
 const detectionReady = ref(false);
+const androidQrValue = ref("");
+const {
+  busyPlatform,
+  cooldownRemaining,
+  downloadError,
+  isPreparing,
+  requestDownload,
+} = useDownloadGuard();
 
 const platforms = [
   {
-    key: "macOS" as const,
+    id: "macos" as const,
+    osName: "macOS",
     name: "macOS 桌面端",
     description: "常驻系统托盘，把旧 Mac 变成安静运行的家庭相册中心。",
     icon: Apple,
-    href: DOWNLOAD_URLS.macOS,
+    buttonLabel: "下载 macOS 版",
     requirement: SYSTEM_REQUIREMENTS.macOS,
   },
   {
-    key: "Windows" as const,
+    id: "windows" as const,
+    osName: "Windows",
     name: "Windows 桌面端",
     description: "适合作为家庭热存储主机，支持 Windows 10 与 Windows 11。",
     icon: Monitor,
-    href: DOWNLOAD_URLS.Windows,
+    buttonLabel: "下载 Windows 版",
     requirement: SYSTEM_REQUIREMENTS.Windows,
   },
   {
-    key: "Android" as const,
+    id: "android" as const,
+    osName: "Android",
     name: "Android 手机端",
     description: "自动发现局域网服务，支持后台备份、断点续传与一键释放空间。",
     icon: Smartphone,
-    href: DOWNLOAD_URLS.Android,
+    buttonLabel: "下载 Android APK",
     requirement: SYSTEM_REQUIREMENTS.Android,
   },
 ];
 
-function detectPlatform(userAgent: string): Platform | null {
-  if (/android/i.test(userAgent)) return "Android";
-  if (/windows/i.test(userAgent)) return "Windows";
-  if (/macintosh|mac os x/i.test(userAgent)) return "macOS";
+const recommendedName = computed(
+  () => platforms.find((platform) => platform.id === recommendedPlatform.value)?.osName,
+);
+
+function detectPlatform(userAgent: string): DownloadPlatformId | null {
+  if (/android/i.test(userAgent)) return "android";
+  if (/windows/i.test(userAgent)) return "windows";
+  if (/macintosh|mac os x/i.test(userAgent)) return "macos";
   return null;
 }
 
 onMounted(() => {
   recommendedPlatform.value = detectPlatform(navigator.userAgent);
   detectionReady.value = true;
+
+  const shouldFocusAndroid =
+    new URL(window.location.href).searchParams.get("download") === "android";
+  const qrUrl = new URL(window.location.href);
+  qrUrl.searchParams.set("download", "android");
+  qrUrl.hash = "download";
+  androidQrValue.value = qrUrl.toString();
+
+  if (shouldFocusAndroid) {
+    requestAnimationFrame(() => {
+      document.getElementById("download-android")?.scrollIntoView({
+        behavior: "smooth",
+        block: "center",
+      });
+    });
+  }
 });
 </script>
 
@@ -93,7 +125,7 @@ onMounted(() => {
             </span>
             <div>
               <p class="text-sm font-extrabold text-ink">
-                <template v-if="recommendedPlatform">已为您推荐适配版本 · {{ recommendedPlatform }}</template>
+                <template v-if="recommendedPlatform">已为您推荐适配版本 · {{ recommendedName }}</template>
                 <template v-else-if="detectionReady">请选择适合你的设备版本</template>
                 <template v-else>正在识别你的设备…</template>
               </p>
@@ -113,16 +145,17 @@ onMounted(() => {
       <div class="mt-6 grid items-stretch gap-4 lg:grid-cols-3">
         <article
           v-for="platform in platforms"
-          :key="platform.key"
+          :id="`download-${platform.id}`"
+          :key="platform.id"
           class="group relative flex flex-col overflow-hidden rounded-[26px] border bg-white p-5 shadow-card transition duration-300 sm:p-6"
           :class="
-            recommendedPlatform === platform.key
+            recommendedPlatform === platform.id
               ? '-translate-y-1 border-brand-400 ring-2 ring-brand-500/15'
               : 'border-slate-200/80 hover:-translate-y-1 hover:border-brand-200'
           "
         >
           <div
-            v-if="recommendedPlatform === platform.key"
+            v-if="recommendedPlatform === platform.id"
             class="absolute right-4 top-4 rounded-full bg-brand-600 px-2.5 py-1 text-[8px] font-extrabold uppercase tracking-[0.12em] text-white shadow-sm"
           >
             推荐版本
@@ -130,9 +163,9 @@ onMounted(() => {
           <div
             class="pointer-events-none absolute inset-x-0 top-0 h-24 opacity-70"
             :class="
-              platform.key === 'macOS'
+              platform.id === 'macos'
                 ? 'bg-gradient-to-b from-indigo-50 to-transparent'
-                : platform.key === 'Windows'
+                : platform.id === 'windows'
                   ? 'bg-gradient-to-b from-sky-50 to-transparent'
                   : 'bg-gradient-to-b from-emerald-50 to-transparent'
             "
@@ -142,9 +175,9 @@ onMounted(() => {
             <span
               class="grid size-11 place-items-center rounded-2xl shadow-sm"
               :class="
-                platform.key === 'macOS'
+                platform.id === 'macos'
                   ? 'bg-brand-600 text-white'
-                  : platform.key === 'Windows'
+                  : platform.id === 'windows'
                     ? 'bg-sky-600 text-white'
                     : 'bg-emerald-600 text-white'
               "
@@ -161,22 +194,28 @@ onMounted(() => {
           </div>
 
           <div class="relative mt-5 flex flex-1 flex-col">
-            <a
-              :href="platform.href"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3.5 text-xs font-extrabold transition duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+            <button
+              type="button"
+              class="flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3.5 text-xs font-extrabold transition duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-65"
               :class="
-                recommendedPlatform === platform.key
+                recommendedPlatform === platform.id
                   ? 'bg-brand-600 text-white shadow-blue hover:bg-brand-700 focus-visible:outline-brand-600'
                   : 'bg-ink text-white hover:bg-brand-700 focus-visible:outline-ink'
               "
+              :disabled="!!busyPlatform || cooldownRemaining(platform.id) > 0"
+              :aria-busy="isPreparing(platform.id)"
+              @click="requestDownload(platform.id)"
             >
-              <ArrowDownToLine :size="15" />
-              {{ platform.key === "Android" ? "下载 Android APK" : `下载 ${platform.key} 版` }}
-            </a>
+              <LoaderCircle v-if="isPreparing(platform.id)" :size="15" class="animate-spin" />
+              <ArrowDownToLine v-else :size="15" />
+              <template v-if="isPreparing(platform.id)">正在创建下载任务…</template>
+              <template v-else-if="cooldownRemaining(platform.id) > 0">
+                {{ cooldownRemaining(platform.id) }} 秒后可再次下载
+              </template>
+              <template v-else>{{ platform.buttonLabel }}</template>
+            </button>
 
-            <details v-if="platform.key === 'macOS'" class="group/tip mt-3 rounded-xl border border-slate-100 bg-slate-50/70">
+            <details v-if="platform.id === 'macos'" class="group/tip mt-3 rounded-xl border border-slate-100 bg-slate-50/70">
               <summary class="flex cursor-pointer list-none items-center justify-between gap-3 px-3 py-3 text-[10px] font-bold text-slate-600 marker:hidden">
                 首次打开提示“已损坏 / 未知开发者”？
                 <ChevronDown :size="13" class="shrink-0 text-slate-400 transition group-open/tip:rotate-180" />
@@ -186,7 +225,7 @@ onMounted(() => {
               </div>
             </details>
 
-            <details v-else-if="platform.key === 'Windows'" class="group/tip mt-3 rounded-xl border border-slate-100 bg-slate-50/70">
+            <details v-else-if="platform.id === 'windows'" class="group/tip mt-3 rounded-xl border border-slate-100 bg-slate-50/70">
               <summary class="flex cursor-pointer list-none items-center justify-between gap-3 px-3 py-3 text-[10px] font-bold text-slate-600 marker:hidden">
                 Windows 防火墙首次连接提示
                 <ChevronDown :size="13" class="shrink-0 text-slate-400 transition group-open/tip:rotate-180" />
@@ -215,7 +254,8 @@ onMounted(() => {
             <div v-else class="mt-3 flex items-center gap-3 rounded-xl border border-emerald-100 bg-emerald-50/70 p-3">
               <div class="grid size-[82px] shrink-0 place-items-center rounded-xl bg-white p-1.5 shadow-sm">
                 <QrcodeVue
-                  :value="platform.href"
+                  v-if="androidQrValue"
+                  :value="androidQrValue"
                   :size="72"
                   level="M"
                   render-as="svg"
@@ -224,21 +264,27 @@ onMounted(() => {
                   class="size-full"
                   aria-label="Android APK 下载二维码"
                 />
+                <span v-else class="size-7 animate-pulse rounded-md bg-slate-200" />
               </div>
               <div>
                 <p class="flex items-center gap-1.5 text-[10px] font-extrabold text-emerald-900">
                   <ScanQrCode :size="12" />
-                  手机扫码直接下载
+                  手机扫码打开下载页
                 </p>
-                <p class="mt-1 text-[9px] leading-4 text-emerald-800/65">电脑浏览官网时，用 Android 手机扫码即可获取 APK。</p>
+                <p class="mt-1 text-[9px] leading-4 text-emerald-800/65">电脑浏览官网时，用 Android 手机扫码打开本页，再点击下载按钮获取 APK。</p>
               </div>
             </div>
           </div>
         </article>
       </div>
 
+      <div v-if="downloadError" class="mx-auto mt-4 flex max-w-2xl items-start gap-2.5 rounded-xl border border-rose-100 bg-rose-50 px-4 py-3 text-[11px] leading-5 text-rose-700" role="alert">
+        <TriangleAlert :size="14" class="mt-0.5 shrink-0" />
+        {{ downloadError }}
+      </div>
+
       <div class="mt-6 flex flex-wrap items-center justify-center gap-x-7 gap-y-3 text-[10px] font-semibold text-slate-400">
-        <span class="flex items-center gap-1.5"><ShieldCheck :size="12" class="text-emerald-500" />安装包不收集照片与隐私数据</span>
+        <span class="flex items-center gap-1.5"><ShieldCheck :size="12" class="text-emerald-500" />下载请求受频率限制，安装包不收集照片与隐私数据</span>
         <span class="flex items-center gap-1.5"><Wifi :size="12" class="text-brand-500" />手机与电脑需处于同一局域网</span>
         <a href="#faq" class="font-bold text-slate-500 transition hover:text-brand-600">安装遇到问题？查看常见问题 →</a>
       </div>

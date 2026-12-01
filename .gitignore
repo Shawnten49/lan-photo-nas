@@ -6,6 +6,7 @@ venv/
 backend/venv/
 .build-venv/
 .env
+.wrangler/
 *.db
 *.db-wal
 *.db-shm
@@ -25,6 +26,17 @@ web/vite.config.d.ts
 landing-page/node_modules/
 landing-page/dist/
 landing-page/*.tsbuildinfo
+landing-page/.env
+landing-page/.env.local
+landing-page/.dev.vars
+landing-page/.wrangler/
+!landing-page/.env.example
+
+# Cloudflare download gateway
+cloudflare/**/node_modules/
+cloudflare/**/dist/
+cloudflare/**/.wrangler/
+cloudflare/**/.dev.vars
 
 # Android
 android/.gradle/
@@ -58,6 +70,10 @@ backend/bin/libs/
 
 # 本地 AI 编程提示与架构契约（不推送到 GitHub）
 AGENTS.md
+
+# 本地发布与运维文档（仅保存在本机，不进入 Git）
+docs/
+cloudflare/README.md
 
 # 离线商业授权工具与私钥（仅限本地，绝不打包或上传）
 tools/

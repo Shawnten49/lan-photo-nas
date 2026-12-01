@@ -1,0 +1,12 @@
+name = "lanphotonas-landing"
+compatibility_date = "2026-12-01"
+pages_build_output_dir = "dist"
+
+[vars]
+DOWNLOAD_GATEWAY_URL = "https://dl.shawn99.top"
+DOWNLOAD_OBJECTS_JSON = '{"macos":"mac/LanPhotoNAS-v0.7.3-macOS-arm64.dmg","windows":"win/LanPhotoNAS-v0.7.3.exe","android":"apk/LanPhotoNAS-v0.7.3-Android-arm64.apk"}'
+
+[[d1_databases]]
+binding = "DOWNLOAD_DB"
+database_name = "lanphotonas-downloads"
+database_id = "98bf969f-6911-424d-aa9c-09a2c53f077a"

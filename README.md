@@ -3,17 +3,17 @@
 
 **LanPhotoNAS** 是一个专为个人与家庭设计的**纯局域网（无公网暴露）三级存储相册管理系统**。
 
-它旨在解决手机存储空间焦虑，构建 **“手机（采集端） ➔ macOS 电脑（热存储与处理中心） ➔ 外接移动硬盘（冷存储归档）”** 的安全数据流转闭环，兼顾了极致的局域网传输速度、隐私安全与离线浏览体验。
+它旨在解决手机存储空间焦虑，构建 **“手机（采集端） ➔ 电脑（热存储与处理中心） ➔ 外接移动硬盘（冷存储归档）”** 的安全数据流转闭环，兼顾了极致的局域网传输速度、隐私安全与离线浏览体验。
 
 ---
 
 ## ✨ 核心特性
 
 ### 1. 三级冷热存储与原子级迁移
-* **热存储（macOS 本地）**：手机拍摄的照片与视频自动归档至 Mac 本地，支持后台自动生成轻量级 WebP 缩略图（兼容苹果 `.heic` 与视频抽帧）。
+* **热存储（电脑本地）**：手机拍摄的照片与视频自动归档至电脑本地，支持后台自动生成轻量级 WebP 缩略图（兼容 HEIC 与视频抽帧）。
 * **冷存储（外接移动硬盘）**：支持通过写入 `.nas_disk_meta.json` 唯一标识识别多块移动硬盘，无视挂载盘符顺序变化。
-* **原子级安全转移**：支持在 Web 后台按**文件夹/日期**一键将冷数据迁移至移动硬盘，严格执行 `复制 ➔ SHA256 哈希校验 ➔ 更新数据库状态 ➔ 删除 Mac 源文件` 事务流程，杜绝数据丢失。
-* **元数据与源文件分离**：所有索引与缩略图均留存在 Mac 本地。**即使拔掉移动硬盘离线存放，手机 App 与 Web 端依然可以秒开浏览所有历史照片缩略图**。
+* **原子级安全转移**：支持在 Web 后台按**文件夹/日期**一键将冷数据迁移至移动硬盘，严格执行 `复制 ➔ SHA256 哈希校验 ➔ 更新数据库状态 ➔ 删除电脑源文件` 事务流程，杜绝数据丢失。
+* **元数据与源文件分离**：所有索引与缩略图均留存在电脑本地。**即使拔掉移动硬盘离线存放，手机 App 与 Web 端依然可以秒开浏览所有历史照片缩略图**。
 
 ### 2. 智能事件归档与文件夹视图
 * **事件归档规则**：支持创建特定日期区间的归档任务（如 `20261120-北京旅游`，内置日期前缀自动识别与 15 天防误选保护），上传时自动归类，也支持对已入库照片进行事后重整理。
@@ -34,7 +34,7 @@
 ```text
 ┌───────────────────┐      1. mDNS自动发现 / 扫码绑定       ┌──────────────────────────┐
 │                   │ ◄──────────────────────────────────► │                          │
-│   Android App     │      2. 多线程分片断点续传 (HTTP)      │   macOS 服务端 (FastAPI)  │
+│   Android App     │      2. 多线程分片断点续传 (HTTP)      │   电脑服务端 (FastAPI)    │
 │ (Kotlin/Compose)  │ ───────────────────────────────────► │   - SQLite 索引库         │
 │                   │      3. 缩略图 & Range 视频流预览      │   - WebP 缩略图缓存库     │
 └───────────────────┘ ◄─────────────────────────────────── │   - Vue 3 Web 管理后台    │
@@ -60,7 +60,7 @@ LanPhotoNAS/
 │   ├── database.db         # SQLite 数据库
 │   ├── thumbnails/         # WebP 缩略图缓存库（600px）
 │   ├── temp/               # 多线程分片上传临时目录
-│   └── pictures/           # Mac 本地热存储原图目录（按事件/月份归档）
+│   └── pictures/           # 电脑本地热存储原图目录（按事件/月份归档）
 ├── backend/                # 后端服务：Python 3.11+ / FastAPI / SQLite / Pillow / FFmpeg
 ├── web/                    # Web 管理后台：Vue 3 (TS) / Vite / Tailwind CSS
 └── android/                # Android 客户端：Kotlin / Jetpack Compose / Room / ExoPlayer
@@ -70,8 +70,8 @@ LanPhotoNAS/
 
 ## 🚀 快速开始
 
-### 前置依赖（macOS 服务端）
-确保 Mac 已安装 Python 3.11+、Node.js 18+ 以及 `ffmpeg`（用于视频抽帧与信息提取）：
+### 前置依赖（桌面端服务）
+确保电脑已安装 Python 3.11+、Node.js 18+ 以及 `ffmpeg`（用于视频抽帧与信息提取）：
 ```bash
 brew install ffmpeg
 ```
@@ -94,13 +94,13 @@ pip install -r requirements.txt
 # 启动服务（默认监听局域网 0.0.0.0:8000）
 uvicorn main:app --host 0.0.0.0 --port 8000
 ```
-启动后，在 Mac 浏览器访问 `http://localhost:8000` 即可打开 Web 管理后台（接口文档位于 `http://localhost:8000/docs`）。
+启动后，在电脑浏览器访问 `http://localhost:8000` 即可打开 Web 管理后台（接口文档位于 `http://localhost:8000/docs`）。
 
 ### 3. 编译 Android 客户端
 1. 使用 **Android Studio** 打开 `android/` 目录。
-2. 确保手机与 Mac 处于同一局域网 Wi-Fi 下。
+2. 确保手机与电脑服务端处于同一局域网 Wi-Fi 下。
 3. 运行或打包 Release APK（已配置 `arm64-v8a` 过滤与 R8 混淆瘦身，安装包约 **9.1MB**）。
-4. 打开 App 自动发现 Mac 服务，或点击 Web 后台右上角**“连接手机 App”**扫描二维码即可开始备份。
+4. 打开 App 自动发现电脑服务端，或点击 Web 后台右上角**“连接手机 App”**扫描二维码即可开始备份。
 
 ---
 
@@ -109,12 +109,40 @@ uvicorn main:app --host 0.0.0.0 --port 8000
 桌面版内置 FastAPI、Vue 静态页面以及 `ffmpeg` / `ffprobe`，启动后驻留系统托盘：
 
 ```bash
-# macOS：生成 dist/LanPhotoNAS.app，默认同时生成 DMG
+# macOS：生成 dist/LanPhotoNAS.app 和带版本号的 DMG
 ./build_mac.sh
 
-# Windows：在 Windows 环境执行，生成 dist\LanPhotoNAS.exe
+# Windows：在 Windows 环境执行，生成带 PE 版本资源的 EXE；
+# 如安装 Inno Setup 6，还会生成 setup.exe
 build_win.bat
 ```
+
+### 统一版本号
+
+Android、macOS 和 Windows 的软件版本统一由根目录 `version.json` 控制：
+
+```json
+{
+  "version": "0.7.3",
+  "build": 22
+}
+```
+
+- `version`：三端显示版本，写入 Android `versionName`、macOS
+  `CFBundleShortVersionString` 和 Windows `FileVersion/ProductVersion`。
+- `build`：写入 Android `versionCode` 和 macOS `CFBundleVersion`。
+- Windows 文件版本使用四位格式，例如 `0.7.3.0`。
+- 每次正式发布都必须递增 `build`，且不能复用低于历史版本的构建号。
+
+发布前可先运行：
+
+```bash
+python scripts/version_tool.py validate
+```
+
+Windows 构建脚本会自动生成 `build/windows-version-info.txt`，并将版本资源
+写入单文件 EXE、目录版 EXE 和 Inno Setup 安装包。Android 与 macOS 构建脚本
+直接读取同一个 `version.json`。
 
 构建前请将**自包含静态**的 FFmpeg 二进制放入 `bin/`：
 
@@ -137,6 +165,20 @@ macOS 构建脚本会拒绝链接 `/opt/homebrew` 或 `/usr/local` 动态库的 
 ```
 
 桌面入口支持单实例锁、托盘菜单、优雅停止 Uvicorn、macOS `LSUIElement` 状态栏模式，以及无控制台 Windows 启动。
+
+## 🔑 离线商业授权
+
+客户端内置 Ed25519 公钥，仅用于离线验签；私钥与发码工具保存在本地被 Git
+完整忽略的 `tools/` 目录，不进入 Web、Android 或桌面安装包。
+
+- 激活文件：用户数据目录下的 `license.key`，权限为 `0600`。
+- 免费试用：最多入库 100 个媒体文件，浏览、播放、上传和本机自动归档保持开放。
+- 专业版：解除媒体数量上限，并解锁移动硬盘冷归档与历史图库接管。
+- `GET /api/license/status`：查询当前授权状态和全局媒体计数。
+- `POST /api/license/activate`：提交 `license_key`，验签成功后立即持久化并解锁。
+
+授权 API 与其他业务接口一样要求登录 Token。授权文件的签名被篡改或损坏时会
+自动回退为 `FREE`，不会影响已有媒体文件的浏览。
 
 ## 🔒 隐私与安全说明
 * 本项目设计初衷为**纯内网运行**，所有照片原图、缩略图及元数据均存储在个人设备中，不依赖任何第三方云服务。

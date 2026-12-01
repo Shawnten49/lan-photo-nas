@@ -72,9 +72,10 @@ fun TimelineScreen(
         is ConnectionState.Disconnected -> Color(0xFF9CA3AF)
     }
     val connectionLabel = when (val connection = state.connectionState) {
-        is ConnectionState.Connected -> "已连接"
+        is ConnectionState.Connected ->
+            "已连接：${connection.endpoint.deviceName.ifBlank { "电脑服务端" }}"
         is ConnectionState.Reconnecting ->
-            if (state.discovering) "正在发现 Mac…" else "正在重连…"
+            if (state.discovering) "正在发现电脑服务端…" else "正在重连…"
         is ConnectionState.Disconnected -> connection.reason
     }
     var diskPrompt by remember { mutableStateOf<UnifiedMedia?>(null) }
@@ -180,7 +181,7 @@ fun TimelineScreen(
                                 )
                                 Text(
                                     state.activeServerUrl.ifBlank {
-                                        "正在自动寻找同一局域网中的 Mac"
+                                        "正在自动寻找同一局域网中的电脑服务端"
                                     },
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -208,7 +209,7 @@ fun TimelineScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            "未找到电脑？",
+                            "未找到电脑服务端？",
                             modifier = Modifier.weight(1f),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -277,7 +278,7 @@ fun TimelineScreen(
                     )
                     Text("时光轴还是空的")
                     Text(
-                        "点击右上角同步按钮扫描手机相册，或连接 Mac。",
+                        "点击右上角同步按钮扫描手机相册，或连接电脑服务端。",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -349,7 +350,7 @@ fun TimelineScreen(
             text = {
                 Text(
                     "该原图位于移动硬盘 [${media.diskName ?: "未知硬盘"}]，" +
-                        "请将硬盘接入 Mac 后查看。",
+                        "请将硬盘接入电脑后查看。",
                 )
             },
             confirmButton = {

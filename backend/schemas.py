@@ -84,6 +84,26 @@ class LoginResponse(BaseModel):
     user: UserResponse
 
 
+class LicenseStatusResponse(BaseModel):
+    is_pro: bool
+    license_id: Optional[str]
+    tier: Literal["FREE", "PRO"]
+    trial_limit: int
+    current_count: int
+
+
+class LicenseActivateRequest(BaseModel):
+    license_key: str = Field(min_length=1, max_length=16384)
+
+    @field_validator("license_key")
+    @classmethod
+    def normalize_license_key(cls, value: str) -> str:
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("license_key must not be blank")
+        return normalized
+
+
 class UserCreateRequest(BaseModel):
     username: str = Field(
         min_length=2,
@@ -133,6 +153,8 @@ class NetworkInfoResponse(BaseModel):
     ips: list[str]
     port: int
     device_name: str
+    os_type: Literal["windows", "macos", "linux", "other"]
+    default_storage_path: str
 
 
 class DiskCandidateResponse(BaseModel):

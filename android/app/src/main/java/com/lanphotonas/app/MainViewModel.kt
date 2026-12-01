@@ -9,6 +9,7 @@ import com.lanphotonas.app.network.MediaFolderDto
 import com.lanphotonas.app.network.AuthSession
 import com.lanphotonas.app.network.AuthUser
 import com.lanphotonas.app.network.ConnectionState
+import com.lanphotonas.app.network.ServerLicenseStatus
 import com.lanphotonas.app.ui.UnifiedMedia
 import com.lanphotonas.app.ui.mergeFolderTimeline
 import com.lanphotonas.app.ui.mergeTimeline
@@ -54,6 +55,9 @@ data class MainUiState(
         reason = "等待局域网服务发现",
     ),
     val showConnectionFallback: Boolean = false,
+    val licenseStatus: ServerLicenseStatus = ServerLicenseStatus(),
+    val licenseLoading: Boolean = false,
+    val licenseError: String = "",
 )
 
 enum class GalleryMode {
@@ -70,6 +74,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         Application.MODE_PRIVATE,
     )
     private val connectionManager = container.connectionManager
+    private val licenseManager = container.serverLicenseManager
     private val timelineMutex = Mutex()
     private var fallbackJob: kotlinx.coroutines.Job? = null
 
@@ -88,6 +93,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     init {
         observeConnection()
         observeAuthSession()
+        observeLicenseStatus()
         viewModelScope.launch {
             val pending = dao.getPendingUploads()
             val backed = dao.backedUpCount()
@@ -139,7 +145,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val baseUrl = _uiState.value.activeServerUrl
         if (baseUrl.isBlank()) {
             _uiState.update {
-                it.copy(authError = "请选择服务器或输入 Mac 的局域网地址")
+                it.copy(authError = "请选择服务器或输入电脑的局域网地址")
             }
             return
         }
@@ -179,6 +185,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 val response = container.api.login(baseUrl, username, pin)
                 authStore.save(response.accessToken, response.user)
                 _uiState.update { it.copy(loginBusy = false) }
+                licenseManager.refresh(baseUrl)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -212,6 +219,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (authStore.session.value == null) return
         viewModelScope.launch {
             loadTimeline(baseUrl)
+        }
+    }
+
+    fun refreshLicenseStatus() {
+        val baseUrl = _uiState.value.activeServerUrl
+        if (baseUrl.isBlank() || authStore.session.value == null) return
+        viewModelScope.launch {
+            licenseManager.refresh(baseUrl)
         }
     }
 
@@ -390,6 +405,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             connectionManager.endpoint.collect { endpoint ->
                 _uiState.update { state ->
                     val active = endpoint?.baseUrl.orEmpty()
+                    if (active.isBlank()) licenseManager.reset()
                     state.copy(
                         endpoints = listOfNotNull(endpoint),
                         activeServerUrl = active,
@@ -422,6 +438,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     if (authStore.session.value == null) {
                         loadAuthUsers()
                     } else {
+                        refreshLicenseStatus()
                         refreshTimeline()
                         if (_uiState.value.galleryMode == GalleryMode.FOLDERS) {
                             refreshFolders()
@@ -483,8 +500,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     loadAuthUsersForDisplay()
                     val baseUrl = _uiState.value.activeServerUrl
                     if (baseUrl.isNotBlank()) {
+                        licenseManager.refresh(baseUrl)
                         loadTimeline(baseUrl)
                     }
+                }
+            }
+        }
+    }
+
+    private fun observeLicenseStatus() {
+        viewModelScope.launch {
+            licenseManager.state.collect { licenseState ->
+                _uiState.update {
+                    it.copy(
+                        licenseStatus = licenseState.status,
+                        licenseLoading = licenseState.loading,
+                        licenseError = licenseState.error,
+                    )
                 }
             }
         }

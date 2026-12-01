@@ -1,13 +1,14 @@
 from __future__ import annotations
 
 import ipaddress
+import platform
 import socket
 
 import psutil
 from fastapi import APIRouter, Depends
 
 from ..auth import get_current_user
-from ..config import APP_PORT, DEVICE_NAME
+from ..config import APP_PORT, DATA_DIR, DEVICE_NAME
 from ..models import User
 from ..schemas import NetworkInfoResponse
 
@@ -42,7 +43,21 @@ async def network_info(
         ips=collect_lan_ipv4_addresses(),
         port=APP_PORT,
         device_name=DEVICE_NAME,
+        os_type=current_os_type(),
+        default_storage_path=str(DATA_DIR.resolve()),
     )
+
+
+def current_os_type() -> str:
+    """Return a stable client-facing operating-system identifier."""
+    system = platform.system().strip().lower()
+    if system == "darwin":
+        return "macos"
+    if system == "windows":
+        return "windows"
+    if system == "linux":
+        return "linux"
+    return "other"
 
 
 def collect_lan_ipv4_addresses() -> list[str]:

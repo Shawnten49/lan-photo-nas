@@ -41,6 +41,7 @@ object ApiPaths {
     const val RULES = "/api/rules"
     const val AUTH_USERS = "/api/auth/users"
     const val AUTH_LOGIN = "/api/auth/login"
+    const val LICENSE_STATUS = "/api/license/status"
 }
 
 class BackendApi(
@@ -107,6 +108,23 @@ class BackendApi(
         return runCatching {
             JSONObject(body).optString("status") == "ok"
         }.getOrDefault(false)
+    }
+
+    suspend fun getLicenseStatus(baseUrl: String): ServerLicenseStatus {
+        val request = Request.Builder()
+            .url(resolveUrl(baseUrl, ApiPaths.LICENSE_STATUS))
+            .get()
+            .build()
+        val json = JSONObject(executeForText(request))
+        return ServerLicenseStatus(
+            isPro = json.optBoolean("is_pro", false),
+            licenseId = json.optString("license_id").takeIf {
+                it.isNotBlank() && !json.isNull("license_id")
+            },
+            tier = json.optString("tier", "FREE"),
+            trialLimit = json.optInt("trial_limit", 100),
+            currentCount = json.optInt("current_count", 0),
+        )
     }
 
     suspend fun checkHashes(
@@ -359,6 +377,7 @@ class BackendApi(
                     statusCode = response.code,
                     responseBody = text,
                     message = extractErrorMessage(response.code, text),
+                    errorCode = extractErrorCode(text),
                 )
             }
             text
@@ -397,9 +416,16 @@ class BackendApi(
             val disk = parsed?.optString("disk_name").orEmpty()
             return "${disk.ifBlank { "目标硬盘" }} 当前未连接"
         }
+        val message = parsed?.optString("message").orEmpty()
+        if (message.isNotBlank()) return message
         if (error.isNotBlank()) return error
         return "LanPhotoNAS API 请求失败（HTTP $statusCode）"
     }
+
+    private fun extractErrorCode(body: String): String? =
+        runCatching { JSONObject(body).optString("error") }
+            .getOrNull()
+            ?.takeIf { it.isNotBlank() }
 
     private fun parseMediaItem(json: JSONObject): MediaItemDto = MediaItemDto(
         id = json.getLong("id"),

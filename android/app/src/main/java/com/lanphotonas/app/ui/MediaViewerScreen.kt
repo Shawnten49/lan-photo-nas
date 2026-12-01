@@ -291,7 +291,7 @@ private fun TopMediaBar(
 private fun StorageBadge(media: UnifiedMedia) {
     val label = when (media.state) {
         UnifiedMediaState.LOCAL_ONLY -> "手机本地"
-        UnifiedMediaState.BACKED_UP_MAC -> "Mac本地"
+        UnifiedMediaState.BACKED_UP_MAC -> "电脑本地"
         UnifiedMediaState.ARCHIVED_DISK_ONLINE ->
             media.diskName ?: "移动硬盘"
         UnifiedMediaState.ARCHIVED_DISK_OFFLINE ->
@@ -605,7 +605,7 @@ private fun PhotoPage(
     ) {
         if (localRequest != null) {
             // The phone copy is authoritative and avoids fetching the original
-            // from Mac while the same content already exists locally.
+            // from the computer while the same content already exists locally.
             AsyncImage(
                 model = localRequest,
                 contentDescription = media.fileName,
@@ -785,7 +785,7 @@ private fun DiskOfflineOverlay(media: UnifiedMedia) {
             style = MaterialTheme.typography.titleMedium,
         )
         Text(
-            "请将硬盘接入 Mac 后查看",
+            "请将硬盘接入电脑后查看",
             color = Color.White.copy(alpha = 0.6f),
             style = MaterialTheme.typography.bodyMedium,
         )
@@ -813,7 +813,7 @@ private fun UnavailableOverlay() {
             style = MaterialTheme.typography.titleMedium,
         )
         Text(
-            "缩略图仍保存在 Mac 本地，请稍后刷新或检查硬盘状态。",
+            "缩略图仍保存在电脑本地，请稍后刷新或检查硬盘状态。",
             color = Color.White.copy(alpha = 0.6f),
             style = MaterialTheme.typography.bodyMedium,
         )
@@ -822,7 +822,7 @@ private fun UnavailableOverlay() {
 
 private fun storageLocationLabel(media: UnifiedMedia): String = when (media.state) {
     UnifiedMediaState.LOCAL_ONLY -> "手机本地"
-    UnifiedMediaState.BACKED_UP_MAC -> "Mac本地"
+    UnifiedMediaState.BACKED_UP_MAC -> "电脑本地"
     UnifiedMediaState.ARCHIVED_DISK_ONLINE ->
         media.diskName ?: "移动硬盘"
     UnifiedMediaState.ARCHIVED_DISK_OFFLINE ->

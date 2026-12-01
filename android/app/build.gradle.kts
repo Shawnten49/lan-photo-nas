@@ -1,8 +1,18 @@
 import com.android.build.api.variant.impl.VariantOutputImpl
+import groovy.json.JsonSlurper
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Properties
+
+val appVersionFile = rootProject.file("../version.json")
+val appVersionData = JsonSlurper().parse(appVersionFile) as Map<*, *>
+val appVersionName = appVersionData["version"]?.toString()
+    ?.takeIf { Regex("""^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$""").matches(it) }
+    ?: error("version.json must contain a valid MAJOR.MINOR.PATCH version")
+val appVersionCode = (appVersionData["build"] as? Number)?.toInt()
+    ?.takeIf { it > 0 }
+    ?: error("version.json must contain a positive integer build number")
 
 plugins {
     id("com.android.application")
@@ -27,8 +37,8 @@ android {
         applicationId = "com.lanphotonas.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 15
-        versionName = "0.4.0"
+        versionCode = appVersionCode
+        versionName = appVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true

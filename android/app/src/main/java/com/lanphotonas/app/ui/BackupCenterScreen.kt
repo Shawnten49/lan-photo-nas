@@ -65,6 +65,7 @@ fun BackupCenterScreen(
     onSkipTask: (UploadTaskUi) -> Unit,
     onDeleteTask: (UploadTaskUi) -> Unit,
     onReleaseSpace: () -> Unit,
+    onDismissLicensePrompt: () -> Unit,
 ) {
     val activeTasks by remember(state.tasks) {
         derivedStateOf {
@@ -134,6 +135,14 @@ fun BackupCenterScreen(
                 countProgress = countProgress,
                 onStartOrPause = onStartOrPause,
                 onRetryAll = onRetryAll,
+            )
+        }
+
+        item(key = "license-status") {
+            LicenseStatusCard(
+                status = state.licenseStatus,
+                loading = state.licenseLoading,
+                error = state.licenseError,
             )
         }
 
@@ -251,6 +260,26 @@ fun BackupCenterScreen(
             dismissButton = {
                 TextButton(onClick = { deleteCandidate = null }) {
                     Text("取消")
+                }
+            },
+        )
+    }
+
+    state.licensePromptMessage?.let { message ->
+        AlertDialog(
+            onDismissRequest = onDismissLicensePrompt,
+            title = { Text("已暂停备份") },
+            text = {
+                Text(
+                    message.ifBlank {
+                        "电脑服务端已达免费试用 100 张上限，" +
+                            "请在电脑端 Web 管理后台输入激活码解锁无限备份"
+                    },
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = onDismissLicensePrompt) {
+                    Text("知道了")
                 }
             },
         )

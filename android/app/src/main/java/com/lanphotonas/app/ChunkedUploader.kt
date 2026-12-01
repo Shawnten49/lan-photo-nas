@@ -74,6 +74,12 @@ class PermanentUploadException(
     cause: Throwable? = null,
 ) : Exception(message, cause)
 
+class LicenseRequiredUploadException(
+    message: String,
+    val errorCode: String?,
+    cause: Throwable? = null,
+) : Exception(message, cause)
+
 /**
  * Uploads one media item using three concurrent chunk requests.
  *
@@ -278,6 +284,13 @@ class ChunkedUploader(
                 val retryable = error.isRetryable()
                 if (!retryable || attempt >= retryCount) {
                     when {
+                        error is LanPhotoApiException &&
+                            error.statusCode == 402 ->
+                            throw LicenseRequiredUploadException(
+                                error.message ?: "服务端需要专业版授权",
+                                error.errorCode,
+                                error,
+                            )
                         retryable -> throw RetryableUploadException(
                             "$operation 网络重试耗尽：${error.message.orEmpty()}",
                             error,

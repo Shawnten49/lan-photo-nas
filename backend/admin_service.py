@@ -463,7 +463,9 @@ class AdminJobService:
             raise ValueError("media already references an external disk")
         source = self._safe_join(PICTURES_DIR, media.relative_path)
         if not source.is_file():
-            raise ValueError(f"Mac source file not found: {media.relative_path}")
+            raise ValueError(
+                f"电脑本地源文件不存在：{media.relative_path}"
+            )
 
         destination_relative = self._migration_relative_path(
             disk_root,

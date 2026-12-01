@@ -147,7 +147,7 @@ const groups = computed<MediaGroup[]>(() => {
 
 const filterOptions: { value: StorageFilter; label: string; icon: typeof LayoutGrid }[] = [
   { value: "all", label: "全部", icon: LayoutGrid },
-  { value: "mac_local", label: "Mac 本地", icon: Laptop },
+  { value: "mac_local", label: "电脑本地", icon: Laptop },
   { value: "external_disk", label: "移动硬盘", icon: HardDrive },
 ];
 
@@ -285,7 +285,7 @@ async function openFolder(folder: MediaFolderSummary): Promise<void> {
 async function openFolderMigration(folder: MediaFolderSummary): Promise<void> {
   await store.loadDisks();
   if (folder.mac_local_count === 0) {
-    toast.info("没有 Mac 本地文件", "该文件夹中的媒体已经全部在移动硬盘上");
+    toast.info("没有电脑本地文件", "该文件夹中的媒体已经全部在移动硬盘上");
     return;
   }
   if (!store.state.disks.some((disk) => disk.is_online)) {
@@ -305,7 +305,7 @@ async function openFolderMigration(folder: MediaFolderSummary): Promise<void> {
       (item) => item.storage_type === "mac_local",
     );
     if (!folderMigrationItems.value.length) {
-      toast.info("没有可迁移文件", "文件夹中的文件已不在 Mac 本地");
+      toast.info("没有可迁移文件", "文件夹中的文件已不在电脑本地");
       return;
     }
     migrationFolder.value = folder.folder_name;
@@ -472,7 +472,7 @@ onBeforeUnmount(() => {
       :title="galleryMode === 'timeline' ? '时光轴' : '相册文件夹'"
       :description="
         galleryMode === 'timeline'
-          ? '缩略图常驻 Mac。按日期重新遇见照片，或将热数据安全归档到冷盘。'
+          ? '缩略图常驻电脑。按日期重新遇见照片，或将热数据安全归档到冷盘。'
           : '按事件和月份目录浏览媒体，并可整包迁移到移动硬盘。'
       "
     >
@@ -783,7 +783,7 @@ onBeforeUnmount(() => {
               <span class="absolute right-2.5 top-2.5 rounded-full bg-white/90 px-2 py-1 text-[9px] font-semibold text-ink backdrop-blur">
                 {{
                   folder.storage_location === "mac_local"
-                    ? "Mac"
+                    ? "电脑本地"
                     : folder.storage_location === "external_disk"
                       ? "移动硬盘"
                       : "混合"
@@ -800,7 +800,7 @@ onBeforeUnmount(() => {
                 </p>
                 <p class="mt-1 text-[10px] text-black/36">
                   {{ formatBytes(folder.total_size) }}
-                  · {{ folder.mac_local_count }} Mac /
+                  · {{ folder.mac_local_count }} 电脑本地 /
                   {{ folder.external_disk_count }} 硬盘
                 </p>
               </button>

@@ -43,6 +43,7 @@ const endpointLabel = computed(() =>
     ? `${selectedIp.value}:${info.value.port}`
     : "未获取到可用地址",
 );
+const isWindows = computed(() => info.value?.os_type === "windows");
 
 async function loadInfo(): Promise<void> {
   loading.value = true;
@@ -114,7 +115,7 @@ watch(
             <div v-if="loading" class="grid min-h-72 place-items-center">
               <div class="text-center">
                 <LoaderCircle :size="26" class="mx-auto animate-spin text-moss-600" />
-                <p class="mt-3 text-xs text-black/38">正在读取 Mac 局域网地址…</p>
+                <p class="mt-3 text-xs text-black/38">正在读取电脑局域网地址…</p>
               </div>
             </div>
 
@@ -143,6 +144,9 @@ watch(
                   <p class="mt-1 text-[11px] text-black/36">
                     {{ info.device_name }} · 使用 LanPhotoNAS Android App 扫码
                   </p>
+                  <p class="mt-1 break-all text-[10px] text-black/30">
+                    数据目录：<span class="font-mono">{{ info.default_storage_path }}</span>
+                  </p>
                 </div>
                 <button
                   class="mx-auto mt-3 inline-flex items-center gap-1.5 text-[11px] font-semibold text-moss-700"
@@ -152,6 +156,12 @@ watch(
                   <Copy v-else :size="13" />
                   {{ copied ? "已复制" : "复制 IP:端口" }}
                 </button>
+                <p
+                  v-if="isWindows"
+                  class="mt-4 rounded-xl bg-sky-50 px-3 py-2 text-[10px] leading-relaxed text-sky-800"
+                >
+                  提示：若手机无法扫码连接，请在 Windows 防火墙弹窗中勾选允许“专用网络”访问
+                </p>
               </div>
 
               <div v-else class="mt-5 rounded-2xl border border-dashed border-black/10 bg-white p-8 text-center">

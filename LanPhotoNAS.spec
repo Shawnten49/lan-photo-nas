@@ -1,6 +1,8 @@
 # -*- mode: python ; coding: utf-8 -*-
+import json
 import os
 from pathlib import Path
+import re
 import sys
 
 from PyInstaller.utils.hooks import (
@@ -12,11 +14,28 @@ from PyInstaller.utils.hooks import (
 
 APP_NAME = "LanPhotoNAS"
 PROJECT_ROOT = Path(SPECPATH).resolve()
+VERSION_FILE = PROJECT_ROOT / "version.json"
 WEB_DIST = PROJECT_ROOT / "web" / "dist"
 BIN_DIR = PROJECT_ROOT / "backend" / "bin"
 ASSETS_DIR = PROJECT_ROOT / "assets"
 ICON_PATH = PROJECT_ROOT / "assets" / "LanPhotoNAS.ico"
 BUILD_ONEDIR = os.getenv("LANPHOTO_BUILD_MODE", "onefile").casefold() == "onedir"
+WINDOWS_VERSION_FILE = PROJECT_ROOT / "build" / "windows-version-info.txt"
+
+try:
+    VERSION_DATA = json.loads(VERSION_FILE.read_text(encoding="utf-8"))
+except (OSError, json.JSONDecodeError) as exc:
+    raise SystemExit(f"Unable to read {VERSION_FILE}: {exc}") from exc
+
+if not isinstance(VERSION_DATA, dict):
+    raise SystemExit(f"{VERSION_FILE} root value must be an object")
+
+APP_VERSION = str(VERSION_DATA.get("version", ""))
+APP_BUILD = VERSION_DATA.get("build")
+if not re.fullmatch(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)", APP_VERSION):
+    raise SystemExit(f"Invalid version in {VERSION_FILE}: {APP_VERSION!r}")
+if isinstance(APP_BUILD, bool) or not isinstance(APP_BUILD, int) or APP_BUILD <= 0:
+    raise SystemExit(f"Invalid build number in {VERSION_FILE}: {APP_BUILD!r}")
 
 if not (WEB_DIST / "index.html").is_file():
     raise SystemExit(
@@ -33,10 +52,17 @@ for required_binary in (ffmpeg_name, ffprobe_name):
             "Run the platform build script from the repository root."
         )
 
+if sys.platform.startswith("win") and not WINDOWS_VERSION_FILE.is_file():
+    raise SystemExit(
+        f"Missing Windows version resource: {WINDOWS_VERSION_FILE}. "
+        "Run `python scripts/version_tool.py windows-version-file` first."
+    )
+
 datas = [
     (str(WEB_DIST), "web_dist"),
     (str(BIN_DIR), "bin"),
     (str(ASSETS_DIR), "assets"),
+    (str(VERSION_FILE), "."),
 ]
 datas += collect_data_files("pillow_heif")
 datas += collect_data_files("zeroconf")
@@ -122,8 +148,8 @@ if sys.platform == "darwin":
         info_plist={
             "CFBundleDisplayName": APP_NAME,
             "CFBundleName": APP_NAME,
-            "CFBundleShortVersionString": "0.4.0",
-            "CFBundleVersion": "1",
+            "CFBundleShortVersionString": APP_VERSION,
+            "CFBundleVersion": str(APP_BUILD),
             "LSMinimumSystemVersion": "12.0",
             "LSUIElement": True,
             "NSHighResolutionCapable": True,
@@ -148,6 +174,7 @@ else:
             codesign_identity=None,
             entitlements_file=None,
             icon=icon,
+            version=str(WINDOWS_VERSION_FILE),
         )
         collection = COLLECT(
             executable,
@@ -175,4 +202,5 @@ else:
             codesign_identity=None,
             entitlements_file=None,
             icon=icon,
+            version=str(WINDOWS_VERSION_FILE),
         )

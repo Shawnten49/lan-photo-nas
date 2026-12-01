@@ -242,7 +242,7 @@ class ConnectionManager(
         _state.value = ConnectionState.Reconnecting(
             discovered,
             0,
-            "已发现 Mac，正在验证连接",
+            "已发现 ${discovered.deviceName.ifBlank { "电脑服务端" }}，正在验证连接",
         )
         if (ping(discovered)) {
             markConnected()

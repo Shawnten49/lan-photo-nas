@@ -77,7 +77,7 @@ function activate(): void {
           <Laptop v-if="media.storage_type === 'mac_local'" :size="11" />
           <HardDrive v-else :size="11" />
           <span class="truncate">
-            {{ media.storage_type === "mac_local" ? "Mac" : media.disk_name ?? "硬盘" }}
+            {{ media.storage_type === "mac_local" ? "电脑本地" : media.disk_name ?? "硬盘" }}
           </span>
           <WifiOff v-if="!media.is_online" :size="10" />
         </span>

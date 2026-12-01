@@ -93,7 +93,7 @@ The same-origin deployment used by FastAPI needs no environment variable.
   cover, item count, total size, storage distribution and whole-folder
   migration.
 - Archive rule management creates non-overlapping date/date-range rules and can
-  queue immediate physical sorting of matching Mac-local files.
+  queue immediate physical sorting of matching computer-local files.
 - Migration uses `/api/admin/migrate_to_disk` with the selected member's
   `user_id` where applicable and polls the durable job until
   every copy, SHA256 verification and database update finishes.

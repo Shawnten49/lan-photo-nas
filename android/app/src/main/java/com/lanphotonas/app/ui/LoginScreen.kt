@@ -81,6 +81,9 @@ fun LoginScreen(
                 .padding(top = 18.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            val connectedDeviceName = (
+                state.connectionState as? ConnectionState.Connected
+                )?.endpoint?.deviceName?.ifBlank { null }
             Surface(
                 color = Color(0xFF17201C),
                 shape = RoundedCornerShape(22.dp),
@@ -117,7 +120,8 @@ fun LoginScreen(
             ) {
                 Column(Modifier.padding(20.dp)) {
                     Text(
-                        "Mac 服务",
+                        connectedDeviceName?.let { "已连接：$it" }
+                            ?: "电脑服务端",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                     )
@@ -163,7 +167,7 @@ fun LoginScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                "未找到电脑？",
+                                "未找到电脑服务端？",
                                 modifier = Modifier.weight(1f),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,

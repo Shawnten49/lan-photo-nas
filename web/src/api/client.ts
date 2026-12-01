@@ -28,6 +28,17 @@ apiClient.interceptors.response.use(
       clearStoredSession();
       window.dispatchEvent(new CustomEvent("lanphoto:unauthorized"));
     }
+    if (error.response?.status === 402) {
+      const payload = (error.response.data ?? {}) as Record<string, unknown>;
+      const message = typeof payload.message === "string"
+        ? payload.message
+        : "免费试用额度已用完，请激活专业版继续使用";
+      window.dispatchEvent(
+        new CustomEvent("lanphoto:license-required", {
+          detail: { message },
+        }),
+      );
+    }
     return Promise.reject(error);
   },
 );
@@ -68,6 +79,7 @@ export function getApiErrorMessage(error: unknown): string {
         .filter((entry): entry is string => Boolean(entry));
       if (messages.length) return messages.join("；");
     }
+    if (typeof payload.message === "string") return payload.message;
     if (typeof payload.error === "string") return payload.error;
   }
   if (axiosError.code === "ECONNABORTED") {

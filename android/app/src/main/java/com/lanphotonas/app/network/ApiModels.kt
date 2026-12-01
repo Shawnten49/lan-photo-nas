@@ -87,9 +87,18 @@ data class LoginResponseDto(
     val user: AuthUser,
 )
 
+data class ServerLicenseStatus(
+    val isPro: Boolean = false,
+    val licenseId: String? = null,
+    val tier: String = "FREE",
+    val trialLimit: Int = 100,
+    val currentCount: Int = 0,
+)
+
 class LanPhotoApiException(
     val statusCode: Int,
     val responseBody: String,
     message: String,
+    val errorCode: String? = null,
 ) : Exception(message)
 

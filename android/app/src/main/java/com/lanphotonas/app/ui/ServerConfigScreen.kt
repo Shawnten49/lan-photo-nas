@@ -86,6 +86,7 @@ fun ServerConfigScreen(
     onBack: () -> Unit,
     onConnect: suspend (String) -> Result<NsdDiscoveryHelper.Endpoint>,
     onConnected: () -> Unit,
+    onRefreshLicense: () -> Unit,
 ) {
     var mode by remember(initialMode) { mutableStateOf(initialMode) }
     val scope = rememberCoroutineScope()
@@ -150,6 +151,7 @@ fun ServerConfigScreen(
                     state = state,
                     onScan = { mode = ServerConfigMode.SCAN },
                     onManual = { mode = ServerConfigMode.MANUAL },
+                    onRefreshLicense = onRefreshLicense,
                 )
 
                 ServerConfigMode.SCAN -> {
@@ -200,6 +202,7 @@ private fun ServerConnectionHome(
     state: MainUiState,
     onScan: () -> Unit,
     onManual: () -> Unit,
+    onRefreshLicense: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -231,6 +234,13 @@ private fun ServerConnectionHome(
                 )
             }
         }
+
+        LicenseStatusCard(
+            status = state.licenseStatus,
+            loading = state.licenseLoading,
+            error = state.licenseError,
+            onRefresh = onRefreshLicense,
+        )
 
         Text(
             "连接方式",
@@ -281,7 +291,7 @@ private fun ManualConnectionForm(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Text(
-            "输入 Mac 的局域网 IPv4 地址和 LanPhotoNAS 端口。",
+            "输入电脑服务端的局域网 IPv4 地址和 LanPhotoNAS 端口。",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         OutlinedTextField(

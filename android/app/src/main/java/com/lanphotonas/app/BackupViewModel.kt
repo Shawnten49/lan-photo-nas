@@ -8,6 +8,7 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.lanphotonas.app.data.BackedUpMediaEntity
+import com.lanphotonas.app.network.ServerLicenseStatus
 import com.lanphotonas.app.upload.UploadManagerActionResult
 import com.lanphotonas.app.upload.UploadTaskStatus
 import com.lanphotonas.app.upload.UploadTaskUi
@@ -51,6 +52,10 @@ data class BackupUiState(
     val availablePendingCount: Int = 0,
     val releaseBytes: Long = 0L,
     val releaseCount: Int = 0,
+    val licenseStatus: ServerLicenseStatus = ServerLicenseStatus(),
+    val licenseLoading: Boolean = false,
+    val licenseError: String = "",
+    val licensePromptMessage: String? = null,
     val deleteIntentSender: IntentSender? = null,
     val message: String = "",
     val error: String = "",
@@ -80,6 +85,7 @@ data class BackupUiState(
 class BackupViewModel(application: Application) : AndroidViewModel(application) {
     private val container = (application as LanPhotoApplication).container
     private val uploadManager = container.uploadManager
+    private val licenseManager = container.serverLicenseManager
     private val dao = container.database.localMediaDao()
     private val resolver = application.contentResolver
     private var pendingReleaseUris: List<String> = emptyList()
@@ -87,6 +93,8 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
     private var counterRefreshJob: Job? = null
     private var lastStructureSignature: List<Any> = emptyList()
     private var pendingTaskDeletion: UploadTaskUi? = null
+    private var activeBaseUrl: String = ""
+    private var lastLicensePromptMessage: String? = null
     private val localCountersMutex = Mutex()
     private var localCountersCachedAt = 0L
     private val _uiState = MutableStateFlow(BackupUiState())
@@ -158,8 +166,20 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
                         isUploadingRunning = snapshot.isUploadingRunning,
                         isPaused = snapshot.isPaused,
                         allComplete = snapshot.allComplete,
+                        licensePromptMessage = snapshot.licensePromptMessage,
                     )
                 }
+                val promptMessage = snapshot.licensePromptMessage
+                if (
+                    promptMessage != null &&
+                    promptMessage != lastLicensePromptMessage &&
+                    activeBaseUrl.isNotBlank()
+                ) {
+                    viewModelScope.launch {
+                        licenseManager.refresh(activeBaseUrl)
+                    }
+                }
+                lastLicensePromptMessage = promptMessage
                 if (snapshot.completedTasks != lastObservedCompleted) {
                     lastObservedCompleted = snapshot.completedTasks
                     scheduleLocalCounterRefresh()
@@ -169,9 +189,21 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             refreshLocalCounters(force = true)
         }
+        viewModelScope.launch {
+            licenseManager.state.collect { licenseState ->
+                _uiState.update {
+                    it.copy(
+                        licenseStatus = licenseState.status,
+                        licenseLoading = licenseState.loading,
+                        licenseError = licenseState.error,
+                    )
+                }
+            }
+        }
     }
 
     fun startOrPause(baseUrl: String) {
+        if (baseUrl.isNotBlank()) activeBaseUrl = baseUrl
         if (_uiState.value.isUploadingRunning) {
             viewModelScope.launch {
                 uploadManager.pauseAll()
@@ -193,10 +225,12 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
                 uploadManager.retryAll(baseUrl)
             }
             handleResult(result)
+            if (baseUrl.isNotBlank()) licenseManager.refresh(baseUrl)
         }
     }
 
     fun retryAll(baseUrl: String) {
+        if (baseUrl.isNotBlank()) activeBaseUrl = baseUrl
         if (_uiState.value.isUploadingRunning) return
         if (baseUrl.isBlank()) {
             _uiState.update { it.copy(error = "请先选择服务器") }
@@ -205,10 +239,12 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             _uiState.update { it.copy(error = "", message = "") }
             handleResult(uploadManager.retryAll(baseUrl))
+            if (baseUrl.isNotBlank()) licenseManager.refresh(baseUrl)
         }
     }
 
     fun retryTask(task: UploadTaskUi, baseUrl: String) {
+        if (baseUrl.isNotBlank()) activeBaseUrl = baseUrl
         if (_uiState.value.isUploadingRunning) return
         if (baseUrl.isBlank()) {
             _uiState.update { it.copy(error = "请先选择服务器") }
@@ -217,6 +253,7 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             _uiState.update { it.copy(error = "", message = "") }
             handleResult(uploadManager.retryTask(task, baseUrl))
+            if (baseUrl.isNotBlank()) licenseManager.refresh(baseUrl)
         }
     }
 
@@ -263,15 +300,30 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
         counterRefreshJob?.cancel()
         pendingReleaseUris = emptyList()
         pendingTaskDeletion = null
+        activeBaseUrl = ""
+        lastLicensePromptMessage = null
         lastObservedCompleted = -1
         lastStructureSignature = emptyList()
         localCountersCachedAt = 0L
+        licenseManager.reset()
         _uiState.value = BackupUiState()
     }
 
-    fun refreshPendingCounts() {
+    fun refreshPendingCounts(baseUrl: String = "") {
+        if (baseUrl.isNotBlank()) activeBaseUrl = baseUrl
         viewModelScope.launch {
             refreshLocalCounters()
+            if (activeBaseUrl.isNotBlank()) {
+                licenseManager.refresh(activeBaseUrl)
+            }
+        }
+    }
+
+    fun dismissLicensePrompt() {
+        viewModelScope.launch {
+            uploadManager.acknowledgeLicensePrompt()
+            lastLicensePromptMessage = null
+            _uiState.update { it.copy(licensePromptMessage = null) }
         }
     }
 

@@ -1,21 +1,45 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted } from "vue";
+import { onBeforeUnmount, watch } from "vue";
 import { RouterView, useRouter } from "vue-router";
+import LicenseModal from "./components/LicenseModal.vue";
 import SidebarNav from "./components/SidebarNav.vue";
 import ToastHost from "./components/ToastHost.vue";
 import { useAuthStore } from "./stores/auth";
+import { useLicenseStore } from "./stores/license";
 
 const router = useRouter();
 const auth = useAuthStore();
 const authenticated = auth.isAuthenticated;
+const license = useLicenseStore();
 
 function onUnauthorized(): void {
   auth.restoreSession();
   void router.replace("/login");
 }
 
-onMounted(() => window.addEventListener("lanphoto:unauthorized", onUnauthorized));
-onBeforeUnmount(() => window.removeEventListener("lanphoto:unauthorized", onUnauthorized));
+function onLicenseRequired(event: Event): void {
+  const detail = (event as CustomEvent<{ message?: string }>).detail;
+  license.openModal(detail?.message ?? "");
+  void license.loadStatus();
+}
+
+watch(
+  authenticated,
+  (isAuthenticated) => {
+    if (isAuthenticated) void license.loadStatus();
+    else license.reset();
+  },
+  { immediate: true },
+);
+
+// Register before child views mount so their first API call can never race
+// ahead of the global 401/402 handling.
+window.addEventListener("lanphoto:unauthorized", onUnauthorized);
+window.addEventListener("lanphoto:license-required", onLicenseRequired);
+onBeforeUnmount(() => {
+  window.removeEventListener("lanphoto:unauthorized", onUnauthorized);
+  window.removeEventListener("lanphoto:license-required", onLicenseRequired);
+});
 </script>
 
 <template>
@@ -28,6 +52,7 @@ onBeforeUnmount(() => window.removeEventListener("lanphoto:unauthorized", onUnau
         </Transition>
       </RouterView>
     </main>
+    <LicenseModal v-if="authenticated" />
     <ToastHost />
   </div>
 </template>

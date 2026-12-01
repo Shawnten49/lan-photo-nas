@@ -14,16 +14,21 @@ if [[ -z "${PYTHON_BIN:-}" ]] || [[ ! -x "$PYTHON_BIN" ]]; then
     exit 1
 fi
 
-echo "[1/5] Building Vue management UI"
+echo "[1/6] Validating release version"
+"$PYTHON_BIN" scripts/version_tool.py validate
+APP_VERSION="$("$PYTHON_BIN" scripts/version_tool.py version)"
+APP_BUILD="$("$PYTHON_BIN" scripts/version_tool.py build)"
+
+echo "[2/6] Building Vue management UI"
 cd "$ROOT_DIR/web"
 npm ci
 npm run build
 cd "$ROOT_DIR"
 
-echo "[2/5] Installing desktop build dependencies"
+echo "[3/6] Installing desktop build dependencies"
 "$PYTHON_BIN" -m pip install -r requirements-desktop.txt
 
-echo "[3/5] Preparing bundled ffmpeg/ffprobe"
+echo "[4/6] Preparing bundled ffmpeg/ffprobe"
 BIN_DIR="$ROOT_DIR/backend/bin"
 mkdir -p "$BIN_DIR"
 prepare_binary() {
@@ -71,12 +76,19 @@ if otool -L "$BIN_DIR/ffmpeg" | grep -Eq '(/opt/homebrew|/usr/local)/' ||
     exit 1
 fi
 
-echo "[4/5] Running PyInstaller"
+echo "[5/6] Running PyInstaller"
 "$PYTHON_BIN" -m PyInstaller --noconfirm --clean LanPhotoNAS.spec
 
-echo "[5/5] Signing application bundle"
+echo "[6/6] Signing and packaging application bundle"
 if command -v codesign >/dev/null 2>&1; then
     codesign --force --deep --sign - "$ROOT_DIR/dist/LanPhotoNAS.app"
+fi
+
+BUILT_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$ROOT_DIR/dist/LanPhotoNAS.app/Contents/Info.plist")"
+BUILT_BUILD="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$ROOT_DIR/dist/LanPhotoNAS.app/Contents/Info.plist")"
+if [[ "$BUILT_VERSION" != "$APP_VERSION" || "$BUILT_BUILD" != "$APP_BUILD" ]]; then
+    echo "error: macOS bundle version mismatch: $BUILT_VERSION ($BUILT_BUILD)" >&2
+    exit 1
 fi
 
 if [[ "${CREATE_DMG:-1}" == "1" ]]; then
@@ -87,10 +99,21 @@ if [[ "${CREATE_DMG:-1}" == "1" ]]; then
         -ov \
         -format UDZO \
         "$ROOT_DIR/dist/LanPhotoNAS.dmg"
+
+    case "$(uname -m)" in
+        arm64) MACOS_ARCH="arm64" ;;
+        x86_64) MACOS_ARCH="x64" ;;
+        *) MACOS_ARCH="$(uname -m)" ;;
+    esac
+    cp \
+        "$ROOT_DIR/dist/LanPhotoNAS.dmg" \
+        "$ROOT_DIR/dist/LanPhotoNAS-v${APP_VERSION}-macOS-${MACOS_ARCH}.dmg"
 fi
 
 echo "Build complete:"
+echo "  Version: $APP_VERSION (build $APP_BUILD)"
 echo "  App: $ROOT_DIR/dist/LanPhotoNAS.app"
 if [[ "${CREATE_DMG:-1}" == "1" ]]; then
     echo "  DMG: $ROOT_DIR/dist/LanPhotoNAS.dmg"
+    echo "  Versioned DMG: $ROOT_DIR/dist/LanPhotoNAS-v${APP_VERSION}-macOS-${MACOS_ARCH}.dmg"
 fi

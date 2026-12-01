@@ -9,6 +9,7 @@ import com.lanphotonas.app.data.LocalMediaDatabase
 import com.lanphotonas.app.network.BackendApi
 import com.lanphotonas.app.network.AuthStore
 import com.lanphotonas.app.network.ConnectionManager
+import com.lanphotonas.app.network.ServerLicenseManager
 import com.lanphotonas.app.upload.UploadScheduler
 import com.lanphotonas.app.upload.UploadManager
 
@@ -22,6 +23,7 @@ class AppContainer(context: Context) {
         authStore,
         connectionManager,
     )
+    val serverLicenseManager: ServerLicenseManager = ServerLicenseManager(api)
     val mediaDownloader: MediaDownloader = MediaDownloader(appContext)
     val scanner: LocalMediaScanner =
         LocalMediaScanner(

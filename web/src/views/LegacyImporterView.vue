@@ -80,7 +80,7 @@ onMounted(async () => {
     <PageHeader
       eyebrow="Legacy importer"
       title="关联旧相册"
-      description="为 Mac 或已注册移动硬盘中的历史目录建立索引。扫描不会移动原文件，重复 SHA256 会自动跳过。"
+      description="为电脑本地或已注册移动硬盘中的历史目录建立索引。扫描不会移动原文件，重复 SHA256 会自动跳过。"
     >
       <RouterLink to="/gallery" class="soft-button">
         返回时光轴
@@ -103,7 +103,7 @@ onMounted(async () => {
         </div>
 
         <label class="mt-6 block text-xs font-semibold text-black/58" for="legacy-path">
-          Mac / 外接硬盘绝对路径
+          电脑 / 外接硬盘绝对路径
         </label>
         <label class="mt-4 block">
           <span class="text-xs font-semibold text-black/55">入库归属成员</span>
@@ -142,10 +142,10 @@ onMounted(async () => {
 
         <div class="mt-3 flex flex-wrap gap-2">
           <span class="rounded-full bg-black/[0.035] px-3 py-1.5 text-[10px] text-black/38">
-            Mac 示例：/Users/me/Pictures/DCIM
+          路径示例：/Users/me/Pictures/DCIM
           </span>
           <span class="rounded-full bg-black/[0.035] px-3 py-1.5 text-[10px] text-black/38">
-            硬盘示例：/Volumes/MyPassport/OldAlbum
+          硬盘示例：/Volumes/MyPassport/OldAlbum 或 E:\OldAlbum
           </span>
         </div>
 
@@ -157,7 +157,7 @@ onMounted(async () => {
           <div class="flex items-start gap-2.5">
             <Info :size="16" class="mt-0.5 shrink-0 text-black/38" />
             <p class="text-[11px] leading-relaxed text-black/48">
-              Mac 历史文件会通过 <span class="font-mono">data/pictures/_legacy/</span>
+              电脑历史文件会通过 <span class="font-mono">data/pictures/_legacy/</span>
               下的符号链接入库，原目录保持原位；外接硬盘文件使用相对于挂载根目录的路径。
             </p>
           </div>

@@ -78,7 +78,7 @@ The four-level connection priority is:
 4. `ServerConfigScreen` provides a CameraX + ML Kit QR scanner and a validated
    IP/port fallback. Both persist an endpoint only after `/api/ping` succeeds.
 
-Once the Mac address and port resolve, `NsdManager` is stopped immediately.
+Once the computer address and port resolve, `NsdManager` is stopped immediately.
 `onServiceLost` is deliberately ignored: mDNS packet loss during saturated
 Wi-Fi uploads is not treated as a connection failure.
 
@@ -139,14 +139,14 @@ Backend fields use snake_case column names such as `file_hash`, `media_type`,
 - Groups the merged set by local year/month/day.
 - Uses Coil for remote WebP thumbnails and local MediaStore content URIs.
   `VideoFrameDecoder` provides local video thumbnails.
-- Status badges distinguish local-only, backed-up-to-Mac, online disk and
+- Status badges distinguish local-only, backed-up-to-computer, online disk and
   offline disk items. Offline disk taps show the required disk-name prompt.
 
 ### Cloud folders
 
 - The top gallery switch toggles between `时光轴` and `文件夹`.
 - `FolderListScreen` uses a two-column grid with server-provided covers,
-  counts, sizes and Mac/disk/mixed storage badges.
+  counts, sizes and computer/disk/mixed storage badges.
 - Selecting a card opens `FolderDetailScreen`; its media grid reuses the same
   full-screen Coil/Media3 viewer.
 - The quick-create dialog posts a complete date-prefixed folder name, date

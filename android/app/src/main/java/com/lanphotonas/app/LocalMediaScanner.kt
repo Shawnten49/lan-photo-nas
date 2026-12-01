@@ -78,7 +78,7 @@ class LocalMediaScanner(
     private val syncMutex = Mutex()
 
     /**
-     * Scans MediaStore and synchronizes confirmed backup state with the Mac.
+     * Scans MediaStore and synchronizes confirmed backup state with the computer.
      * Hash reuse is keyed by URI + size + DATE_MODIFIED to avoid re-reading
      * large videos unless the underlying media changed.
      */

@@ -3,10 +3,16 @@ from __future__ import annotations
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..auth import get_current_user
 from ..database import get_session
+from ..license_manager import (
+    TRIAL_LIMIT,
+    TRIAL_LIMIT_ERROR,
+    get_license_status,
+)
 from ..media_processor import MediaProcessingError
 from ..models import User
 from ..schemas import (
@@ -26,7 +32,13 @@ async def initialize_upload(
     payload: UploadInitRequest,
     session: AsyncSession = Depends(get_session),
     current_user: User = Depends(get_current_user),
-) -> dict[str, Any]:
+) -> Any:
+    license_status = await get_license_status(session)
+    if (
+        not license_status["is_pro"]
+        and license_status["current_count"] >= TRIAL_LIMIT
+    ):
+        return JSONResponse(status_code=402, content=TRIAL_LIMIT_ERROR)
     try:
         return await upload_coordinator.initialize(
             session,

@@ -12,6 +12,7 @@ import {
 import { computed, onMounted, ref } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import PhoneConnectionModal from "./PhoneConnectionModal.vue";
+import LicenseStatusBadge from "./LicenseStatusBadge.vue";
 import { useNasStore } from "../stores/nas";
 import { useAuthStore } from "../stores/auth";
 
@@ -73,6 +74,9 @@ onMounted(() => {
         <Smartphone :size="17" />
       </button>
     </div>
+    <div class="mt-4 px-1">
+      <LicenseStatusBadge class="w-full justify-center" />
+    </div>
 
     <nav class="mt-10 space-y-1.5">
       <RouterLink
@@ -124,7 +128,7 @@ onMounted(() => {
         局域网私有存储
       </p>
       <p class="mt-1 text-[11px] leading-relaxed text-white/35">
-        缩略图常驻 Mac，原图安全归档至冷盘。
+        缩略图常驻电脑，原图安全归档至冷盘。
       </p>
     </div>
   </aside>
@@ -132,35 +136,40 @@ onMounted(() => {
   <header
     class="sticky top-0 z-30 border-b border-black/[0.055] bg-canvas/90 px-4 py-3 backdrop-blur-xl lg:hidden"
   >
-    <div class="mx-auto flex max-w-3xl items-center justify-between">
-      <RouterLink to="/dashboard" class="flex items-center gap-2.5">
-        <div class="grid h-9 w-9 place-items-center rounded-xl bg-ink text-white">
-          <HardDrive :size="17" />
+    <div class="mx-auto max-w-3xl">
+      <div class="flex items-center justify-between gap-2">
+        <RouterLink to="/dashboard" class="flex min-w-0 items-center gap-2.5">
+          <div class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-ink text-white">
+            <HardDrive :size="17" />
+          </div>
+          <span class="hidden truncate text-sm font-bold sm:inline">LanPhotoNAS</span>
+        </RouterLink>
+        <div class="flex min-w-0 items-center justify-end gap-1">
+          <LicenseStatusBadge compact />
+          <button
+            class="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white text-black/38 shadow-sm"
+            title="连接手机 App"
+            aria-label="连接手机 App"
+            @click="phoneConnectionOpen = true"
+          >
+            <Smartphone :size="16" />
+          </button>
+          <button class="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white text-black/38 shadow-sm" aria-label="切换账号" @click="logout">
+            <LogOut :size="16" />
+          </button>
         </div>
-        <span class="hidden text-sm font-bold sm:inline">LanPhotoNAS</span>
-      </RouterLink>
-      <div class="flex items-center gap-1 rounded-full bg-white p-1 shadow-sm">
+      </div>
+      <div class="mt-2 flex w-full items-center gap-1 overflow-x-auto rounded-full bg-white p-1 shadow-sm">
         <RouterLink
           v-for="item in navItems"
           :key="item.to"
           :to="item.to"
           :aria-label="item.label"
-          class="grid h-9 w-9 place-items-center rounded-full text-black/38 transition"
+          class="grid h-9 w-9 shrink-0 place-items-center rounded-full text-black/38 transition"
           :class="{ 'bg-ink text-white': route.path === item.to }"
         >
           <component :is="item.icon" :size="17" />
         </RouterLink>
-        <button
-          class="grid h-9 w-9 place-items-center rounded-full text-black/38"
-          title="连接手机 App"
-          aria-label="连接手机 App"
-          @click="phoneConnectionOpen = true"
-        >
-          <Smartphone :size="16" />
-        </button>
-        <button class="grid h-9 w-9 place-items-center rounded-full text-black/38" aria-label="切换账号" @click="logout">
-          <LogOut :size="16" />
-        </button>
       </div>
     </div>
   </header>

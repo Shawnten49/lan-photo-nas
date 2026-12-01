@@ -92,7 +92,7 @@ onMounted(loadUsers);
     <PageHeader
       eyebrow="Family access"
       title="家庭成员"
-      description="成员英文标识会同时用于 Mac 热存储和移动硬盘目录。跨成员共享原图但各自拥有独立索引。"
+      description="成员英文标识会同时用于电脑热存储和移动硬盘目录。跨成员共享原图但各自拥有独立索引。"
     >
       <button class="soft-button" :disabled="loading" @click="loadUsers">
         <RefreshCw :size="15" :class="{ 'animate-spin': loading }" />

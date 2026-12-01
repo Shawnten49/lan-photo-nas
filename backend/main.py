@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 from contextlib import asynccontextmanager
 from typing import Any, AsyncIterator
@@ -10,18 +11,31 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from .app_paths import get_resource_path
 from .auth import get_current_admin, get_current_user
 from .config import APP_PORT, DEVICE_NAME, DISK_SCAN_INTERVAL_SECONDS, WEB_DIST_DIR
 from .database import AsyncSessionLocal, close_db, get_session, init_db
 from .disk_manager import DiskManagerError
 from .mdns import MDNSServiceAdvertiser
 from .models import StorageDisk, User
-from .routers import admin, auth, media, rules, system, upload
+from .routers import admin, auth, license, media, rules, system, upload
 from .schemas import DiskCandidateResponse, DiskRegisterRequest, DiskResponse
 from .services import admin_job_service, disk_manager
 
 
 logger = logging.getLogger(__name__)
+
+
+def _load_app_version() -> str:
+    version_file = get_resource_path("version.json")
+    try:
+        payload = json.loads(version_file.read_text(encoding="utf-8"))
+        version = payload["version"]
+    except (OSError, KeyError, TypeError, json.JSONDecodeError) as exc:
+        raise RuntimeError(f"Unable to read application version from {version_file}") from exc
+    if not isinstance(version, str) or not version:
+        raise RuntimeError(f"Invalid application version in {version_file}")
+    return version
 
 
 @asynccontextmanager
@@ -54,7 +68,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(
     title="LanPhotoNAS",
-    version="0.4.0",
+    version=_load_app_version(),
     lifespan=lifespan,
 )
 app.include_router(upload.router)
@@ -62,6 +76,7 @@ app.include_router(media.router)
 app.include_router(admin.router)
 app.include_router(rules.router)
 app.include_router(auth.router)
+app.include_router(license.router)
 app.include_router(system.router)
 
 if (WEB_DIST_DIR / "assets").is_dir():

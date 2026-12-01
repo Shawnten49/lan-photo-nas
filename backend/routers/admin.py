@@ -3,11 +3,13 @@ from __future__ import annotations
 import json
 
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..admin_service import AdminServiceError
 from ..auth import get_current_admin
 from ..database import get_session
+from ..license_manager import PRO_FEATURE_ERROR, get_license_status
 from ..models import AdminJob, User
 from ..schemas import (
     AdminJobResponse,
@@ -29,7 +31,10 @@ async def scan_legacy(
     payload: AdminScanRequest,
     session: AsyncSession = Depends(get_session),
     admin: User = Depends(get_current_admin),
-) -> AdminJobResponse:
+) -> AdminJobResponse | JSONResponse:
+    license_status = await get_license_status(session)
+    if not license_status["is_pro"]:
+        return JSONResponse(status_code=402, content=PRO_FEATURE_ERROR)
     try:
         job = await admin_job_service.create_scan_job(
             session,
@@ -52,7 +57,10 @@ async def migrate_to_disk(
     payload: AdminMigrateRequest,
     session: AsyncSession = Depends(get_session),
     _admin: User = Depends(get_current_admin),
-) -> AdminJobResponse:
+) -> AdminJobResponse | JSONResponse:
+    license_status = await get_license_status(session)
+    if not license_status["is_pro"]:
+        return JSONResponse(status_code=402, content=PRO_FEATURE_ERROR)
     try:
         job = await admin_job_service.create_migration_job(
             session,

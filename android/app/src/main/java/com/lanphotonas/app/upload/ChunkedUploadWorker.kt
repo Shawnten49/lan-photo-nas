@@ -19,6 +19,7 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.lanphotonas.app.ChunkUploadProgress
 import com.lanphotonas.app.LanPhotoApplication
+import com.lanphotonas.app.LicenseRequiredUploadException
 import com.lanphotonas.app.MainActivity
 import com.lanphotonas.app.PermanentUploadException
 import com.lanphotonas.app.R
@@ -120,6 +121,14 @@ class ChunkedUploadWorker(
             } else {
                 Result.failure(workDataOf(KEY_ERROR to api.message))
             }
+        } catch (license: LicenseRequiredUploadException) {
+            return Result.failure(
+                workDataOf(
+                    KEY_ERROR to LICENSE_REQUIRED_MESSAGE,
+                    KEY_ERROR_CODE to (license.errorCode ?: "license_required"),
+                    KEY_LICENSE_REQUIRED to true,
+                ),
+            )
         } catch (permanent: PermanentUploadException) {
             return Result.failure(workDataOf(KEY_ERROR to permanent.message))
         } catch (error: Exception) {
@@ -258,7 +267,11 @@ class ChunkedUploadWorker(
         const val KEY_MEDIA_ID = "media_id"
         const val KEY_INSTANT_COMPLETED = "instant_completed"
         const val KEY_ERROR = "error"
+        const val KEY_ERROR_CODE = "error_code"
+        const val KEY_LICENSE_REQUIRED = "license_required"
         const val KEY_ACCOUNT_ID = "account_id"
+        const val LICENSE_REQUIRED_MESSAGE =
+            "电脑服务端已达免费试用 100 张上限，请在电脑端 Web 管理后台输入激活码解锁无限备份"
 
         private const val CHANNEL_ID = "lanphoto_uploads"
         private const val NOTIFICATION_ID = 4102

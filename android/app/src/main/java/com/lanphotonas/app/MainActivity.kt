@@ -94,6 +94,7 @@ class MainActivity : ComponentActivity() {
                             onBack = { serverConfigMode = null },
                             onConnect = viewModel::connectServer,
                             onConnected = { serverConfigMode = null },
+                            onRefreshLicense = viewModel::refreshLicenseStatus,
                         )
                     } else if (activeSession == null) {
                         LoginScreen(
@@ -128,12 +129,16 @@ class MainActivity : ComponentActivity() {
                             onSkipBackupTask = backupViewModel::skipTask,
                             onDeleteBackupTask = backupViewModel::requestDeleteTask,
                             onClearBackupMessage = backupViewModel::clearMessage,
-                            onBackupScreenOpened = backupViewModel::refreshPendingCounts,
+                            onBackupScreenOpened = {
+                                backupViewModel.refreshPendingCounts(state.activeServerUrl)
+                            },
                             onBackupCompleted = {
                                 viewModel.refreshTimeline()
                                 viewModel.refreshFolders()
+                                viewModel.refreshLicenseStatus()
                             },
                             onReleaseSpace = backupViewModel::requestReleaseSpace,
+                            onDismissLicensePrompt = backupViewModel::dismissLicensePrompt,
                             onSetGalleryMode = viewModel::setGalleryMode,
                             onOpenFolder = viewModel::openFolder,
                             onCloseFolder = viewModel::closeFolder,
@@ -208,6 +213,7 @@ private fun AppContent(
     onBackupScreenOpened: () -> Unit,
     onBackupCompleted: () -> Unit,
     onReleaseSpace: () -> Unit,
+    onDismissLicensePrompt: () -> Unit,
     onSetGalleryMode: (GalleryMode) -> Unit,
     onOpenFolder: (com.lanphotonas.app.network.MediaFolderDto) -> Unit,
     onCloseFolder: () -> Unit,
@@ -376,6 +382,7 @@ private fun AppContent(
                     onSkipTask = onSkipBackupTask,
                     onDeleteTask = onDeleteBackupTask,
                     onReleaseSpace = onReleaseSpace,
+                    onDismissLicensePrompt = onDismissLicensePrompt,
                 )
             }
         }

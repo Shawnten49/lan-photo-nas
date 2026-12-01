@@ -74,6 +74,7 @@ data class UploadManagerSnapshot(
     val isUploadingRunning: Boolean = false,
     val isPaused: Boolean = false,
     val allComplete: Boolean = false,
+    val licensePromptMessage: String? = null,
 )
 
 enum class UploadManagerActionResult {
@@ -103,6 +104,8 @@ class UploadManager(
     private val ignoredUris = mutableSetOf<String>()
     private var metadataByHash: Map<String, LocalMediaEntity> = emptyMap()
     private var latestWorkInfos: List<WorkInfo> = emptyList()
+    private var licenseBlockedMessage: String? = null
+    private var licensePromptDismissed = false
 
     private val currentRoundTag = MutableStateFlow(
         preferences.getString(KEY_ROUND_ID, null)
@@ -121,6 +124,21 @@ class UploadManager(
                 .sample(300)
                 .collect { workInfos ->
                     latestWorkInfos = workInfos
+                    val licenseMessage = workInfos.firstNotNullOfOrNull {
+                        it.licenseRequiredMessage()
+                    }
+                    if (
+                        licenseMessage != null &&
+                        !licensePromptDismissed &&
+                        licenseBlockedMessage != licenseMessage
+                    ) {
+                        licenseBlockedMessage = licenseMessage
+                        pausedByUser.set(true)
+                        engineRunning.set(false)
+                        currentRoundTag.value?.let {
+                            workManager.cancelAllWorkByTag(it)
+                        }
+                    }
                     refreshMetadata()
                     rebuild()
                 }
@@ -147,6 +165,8 @@ class UploadManager(
             return@withContext UploadManagerActionResult.IGNORED_ACTIVE
         }
         pausedByUser.set(false)
+        licensePromptDismissed = false
+        licenseBlockedMessage = null
         manualPendingHashes.clear()
 
         val pending = dao.getPendingUploads()
@@ -193,6 +213,8 @@ class UploadManager(
         latestWorkInfos = emptyList()
         ignoredUris.clear()
         speedSamples.clear()
+        licenseBlockedMessage = null
+        licensePromptDismissed = false
         preferences.edit().remove(KEY_ROUND_ID).apply()
         currentRoundTag.value = null
         workManager.cancelAllWorkByTag(UploadScheduler.TAG_UPLOAD)
@@ -207,6 +229,8 @@ class UploadManager(
             return@withContext UploadManagerActionResult.IGNORED_ACTIVE
         }
         pausedByUser.set(false)
+        licensePromptDismissed = false
+        licenseBlockedMessage = null
         val roundId = preferences.getString(KEY_ROUND_ID, null)
             ?: run {
                 engineRunning.set(false)
@@ -243,6 +267,8 @@ class UploadManager(
             return@withContext UploadManagerActionResult.IGNORED_ACTIVE
         }
         pausedByUser.set(false)
+        licensePromptDismissed = false
+        licenseBlockedMessage = null
         val roundId = preferences.getString(KEY_ROUND_ID, null)
             ?: run {
                 engineRunning.set(false)
@@ -281,6 +307,12 @@ class UploadManager(
         dao.deleteIndexedRecords(listOf(task.mediaUri))
         metadataByHash = metadataByHash - task.fileHash
         manualPendingHashes.remove(task.fileHash)
+        rebuild()
+    }
+
+    suspend fun acknowledgeLicensePrompt() = withContext(Dispatchers.IO) {
+        licensePromptDismissed = true
+        licenseBlockedMessage = null
         rebuild()
     }
 
@@ -460,6 +492,7 @@ class UploadManager(
             isUploadingRunning = active && !allComplete,
             isPaused = pausedByUser.get() && !allComplete,
             allComplete = allComplete,
+            licensePromptMessage = licenseBlockedMessage,
         )
     }
 
@@ -494,6 +527,14 @@ class UploadManager(
     private fun workHash(info: WorkInfo): String? =
         info.tags.firstOrNull { it.startsWith(HASH_TAG_PREFIX) }
             ?.removePrefix(HASH_TAG_PREFIX)
+
+    private fun WorkInfo.licenseRequiredMessage(): String? {
+        if (!outputData.getBoolean(ChunkedUploadWorker.KEY_LICENSE_REQUIRED, false)) {
+            return null
+        }
+        return outputData.getString(ChunkedUploadWorker.KEY_ERROR)
+            ?: ChunkedUploadWorker.LICENSE_REQUIRED_MESSAGE
+    }
 
     private fun statusPriority(status: UploadTaskStatus): Int = when (status) {
         UploadTaskStatus.UPLOADING,

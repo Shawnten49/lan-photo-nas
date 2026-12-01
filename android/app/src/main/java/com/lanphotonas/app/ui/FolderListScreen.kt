@@ -236,7 +236,7 @@ private fun absoluteFolderCoverUrl(baseUrl: String, path: String): String {
 }
 
 private fun storageLabel(folder: MediaFolderDto): String = when (folder.storageLocation) {
-    "mac_local" -> "Mac"
+    "mac_local" -> "电脑本地"
     "external_disk" -> "移动硬盘"
     else -> "混合存储"
 }

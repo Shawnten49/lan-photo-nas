@@ -176,7 +176,7 @@ onMounted(async () => {
           <span>
             <span class="block text-xs font-semibold">立即整理已入库照片</span>
             <span class="mt-1 block text-[10px] leading-relaxed text-black/40">
-              扫描 Mac 本地拍摄日期匹配、仍在默认月份目录中的媒体并移动文件。
+              扫描电脑本地拍摄日期匹配、仍在默认月份目录中的媒体并移动文件。
             </span>
           </span>
         </label>

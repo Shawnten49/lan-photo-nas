@@ -21,6 +21,11 @@ web/*.tsbuildinfo
 web/vite.config.js
 web/vite.config.d.ts
 
+# Landing page
+landing-page/node_modules/
+landing-page/dist/
+landing-page/*.tsbuildinfo
+
 # Android
 android/.gradle/
 android/.kotlin/
@@ -39,6 +44,7 @@ android/**/build/
 # Desktop packaging outputs and embedded binaries
 build/
 dist/
+release/
 *.dmg
 bin/ffmpeg
 bin/ffprobe
@@ -52,4 +58,9 @@ backend/bin/libs/
 
 # 本地 AI 编程提示与架构契约（不推送到 GitHub）
 AGENTS.md
+
+# 离线商业授权工具与私钥（仅限本地，绝不打包或上传）
+tools/
+license.key
+*.license.key
 

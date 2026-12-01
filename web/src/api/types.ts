@@ -18,6 +18,14 @@ export interface LoginResponse {
   user: AuthUser;
 }
 
+export interface LicenseStatus {
+  is_pro: boolean;
+  license_id: string | null;
+  tier: "FREE" | "PRO";
+  trial_limit: number;
+  current_count: number;
+}
+
 export interface MediaItem {
   id: number;
   user_id: number;
@@ -129,6 +137,8 @@ export interface NetworkInfo {
   ips: string[];
   port: number;
   device_name: string;
+  os_type: "windows" | "macos" | "linux" | "other";
+  default_storage_path: string;
 }
 
 export interface DiskCandidate {

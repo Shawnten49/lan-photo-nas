@@ -60,7 +60,7 @@ async function run(): Promise<void> {
     return;
   }
   if (!migratableItems.value.length) {
-    error.value = "当前选择中没有 Mac 本地媒体";
+    error.value = "当前选择中没有电脑本地媒体";
     return;
   }
   starting.value = true;
@@ -124,12 +124,12 @@ function close(): void {
                 <div class="rounded-2xl bg-white p-4">
                   <p class="text-[10px] font-bold uppercase tracking-wide text-black/30">选中媒体</p>
                   <p class="mt-1 text-2xl font-bold">{{ formatNumber(migratableItems.length) }}</p>
-                  <p class="mt-1 text-[10px] text-black/32">仅 Mac 本地项目会迁移</p>
+                  <p class="mt-1 text-[10px] text-black/32">仅电脑本地项目会迁移</p>
                 </div>
                 <div class="rounded-2xl bg-[#ecebe4] p-4">
                   <p class="text-[10px] font-bold uppercase tracking-wide text-black/30">预计释放</p>
                   <p class="mt-1 text-2xl font-bold">{{ formatBytes(totalBytes) }}</p>
-                  <p class="mt-1 text-[10px] text-black/32">缩略图仍保留在 Mac</p>
+                  <p class="mt-1 text-[10px] text-black/32">缩略图仍保留在电脑</p>
                 </div>
               </div>
 

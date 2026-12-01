@@ -30,7 +30,7 @@ backend/
 ## Requirements
 
 - Python 3.11 or newer
-- macOS (the disk discovery endpoints read `/Volumes`)
+- macOS and Windows desktop hosting
 - `ffmpeg` and `ffprobe`
 - `psutil` (installed from `requirements.txt`) for active LAN interface discovery
 - A filesystem that lets the service create a hidden file in each registered
@@ -65,7 +65,7 @@ data/
 | Method | Path | Purpose |
 | --- | --- | --- |
 | `GET` | `/api/ping` | Unauthenticated minimal LAN heartbeat (`{"status":"pong"}`) |
-| `GET` | `/api/system/network_info` | Active private IPv4 addresses, configured port and device name |
+| `GET` | `/api/system/network_info` | Active private IPv4 addresses, port, device name, OS type and storage root |
 | `GET` | `/api/auth/users` | Public family-member cards (`id`, `username`, `display_name`) |
 | `POST` | `/api/auth/login` | Validate PIN and issue a long-lived JWT |
 | `GET` | `/api/auth/me` | Return the current authenticated member |
@@ -161,7 +161,7 @@ curl http://127.0.0.1:8000/api/admin/jobs/<job id>
 - Uploads default to `pictures/<username>/YYYYMM/`. Matching non-overlapping
   archive rules override the target folder with a validated `YYYYMMDD-event`
   name under the same member directory.
-- Rule creation with `apply_immediately` moves matching Mac-local files that
+- Rule creation with `apply_immediately` moves matching computer-local files that
   are still in their default month folder and updates both `relative_path` and
   `folder_name`.
 - Startup migration links legacy and previous member-level thumbnails into the
@@ -181,13 +181,13 @@ curl http://127.0.0.1:8000/api/admin/jobs/<job id>
   requests, while SQLite remains the durable source of task state.
 - `admin_jobs` is an auxiliary table for durable operation progress; it does
   not change the three core schema contracts.
-- Mac legacy files are indexed through
+- Computer-local legacy files are indexed through
   `data/pictures/_legacy/<hash-prefix>/` symlinks so the original directory is
   not moved during scanning. A later successful migration copies and verifies
   the real file before removing both the catalog symlink and legacy source.
 - Migration writes a temporary file in the target directory, compares source,
   temporary-file, and final-target SHA256 values, atomically renames the file,
-  commits the database update, and only then deletes the Mac source.
+  commits the database update, and only then deletes the computer source.
 - Offline external media returns HTTP `428` with
   `{"error":"disk_offline","disk_name":"..."}`.
 

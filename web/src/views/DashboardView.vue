@@ -90,7 +90,7 @@ onMounted(refreshAll);
         tone="ink"
       />
       <StatCard
-        label="Mac 本地占用"
+        label="电脑本地占用"
         :value="formatBytes(store.state.stats.mac_local_bytes)"
         :detail="`${formatNumber(store.state.stats.mac_local_count)} 个热存储文件`"
         :icon="Laptop"
@@ -119,10 +119,10 @@ onMounted(refreshAll);
           Storage flow
         </p>
         <h2 class="mt-5 text-2xl font-bold leading-tight tracking-[-0.035em]">
-          手机拍摄，<br />Mac 整理，冷盘长期保存。
+          手机拍摄，<br />电脑整理，冷盘长期保存。
         </h2>
         <p class="mt-3 text-xs leading-relaxed text-white/38">
-          原图迁移后可安全释放 Mac 空间，轻量缩略图仍保留在本地。
+          原图迁移后可安全释放电脑空间，轻量缩略图仍保留在本地。
         </p>
         <RouterLink
           to="/gallery"

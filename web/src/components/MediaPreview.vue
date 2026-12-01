@@ -104,7 +104,7 @@ onBeforeUnmount(() => {
                 {{ media.is_online ? "原文件暂不可用" : `${media.disk_name ?? "移动硬盘"} 未连接` }}
               </p>
               <p class="mt-2 text-xs leading-relaxed text-white/42">
-                缩略图保留在 Mac 本地，重新接入对应硬盘后即可播放原文件。
+                缩略图保留在电脑本地，重新接入对应硬盘后即可播放原文件。
               </p>
             </div>
           </div>
@@ -123,7 +123,7 @@ onBeforeUnmount(() => {
               </p>
               <p class="flex items-center gap-2.5 text-black/48">
                 <HardDrive :size="15" class="text-black/30" />
-                {{ media.storage_type === "mac_local" ? "Mac 本地" : media.disk_name ?? "移动硬盘" }}
+                {{ media.storage_type === "mac_local" ? "电脑本地" : media.disk_name ?? "移动硬盘" }}
               </p>
               <p class="flex items-center gap-2.5 text-black/48">
                 <MapPin :size="15" class="text-black/30" />

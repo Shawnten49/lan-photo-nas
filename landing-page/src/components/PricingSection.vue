@@ -131,6 +131,13 @@ const proFeatures = [
 
           <div class="relative mt-auto pt-8">
             <a
+              href="/buy-direct/"
+              class="mb-3 flex w-full items-center justify-center gap-2 rounded-xl border-2 border-[#07C160] bg-[#f4fff9] px-5 py-3.5 text-sm font-extrabold text-[#058a45] transition duration-200 hover:-translate-y-0.5 hover:bg-[#e9fff3] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#07C160]"
+            >
+              个人直购获取激活码
+              <span class="rounded-full bg-[#07C160]/10 px-2 py-0.5 text-[9px] font-bold text-[#058a45]">微信人工发码</span>
+            </a>
+            <a
               :href="PURCHASE_URL"
               target="_blank"
               rel="noopener noreferrer"
@@ -141,7 +148,7 @@ const proFeatures = [
             </a>
             <p class="mt-3 flex items-center justify-center gap-1.5 text-center text-[9px] text-slate-400">
               <ShieldCheck :size="10" class="text-emerald-500" />
-              虚拟卡密，建议先下载免费版充分试用
+              两种购买方式均为虚拟卡密，建议先下载免费版充分试用
             </p>
           </div>
         </article>

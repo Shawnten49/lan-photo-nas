@@ -30,6 +30,8 @@ landing-page/.env
 landing-page/.env.local
 landing-page/.dev.vars
 landing-page/.wrangler/
+landing-page/public/buy-direct/wechat-pay.jpg
+landing-page/public/buy-direct/wechat-contact.jpg
 !landing-page/.env.example
 
 # Cloudflare download gateway

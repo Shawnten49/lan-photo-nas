@@ -13,6 +13,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     String,
     Text,
     UniqueConstraint,
@@ -42,6 +43,14 @@ class MediaItem(Base):
         Index("ix_media_items_storage", "storage_type", "disk_uuid"),
         Index("ix_media_items_folder_name", "folder_name"),
         Index("ix_media_items_user_taken", "user_id", "taken_at"),
+        Index("ix_media_items_face_scanned", "face_scanned"),
+        Index(
+            "ix_media_items_face_pending",
+            "user_id",
+            "media_type",
+            "face_scanned",
+            "id",
+        ),
         UniqueConstraint("user_id", "file_hash", name="uq_media_user_hash"),
     )
 
@@ -70,6 +79,110 @@ class MediaItem(Base):
     folder_name: Mapped[str] = mapped_column(String(255), nullable=False)
     thumb_path: Mapped[str] = mapped_column(Text, nullable=False)
     file_size: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    face_scanned: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="0"
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, default=utc_now_naive
+    )
+
+
+class FaceCluster(Base):
+    __tablename__ = "face_clusters"
+    __table_args__ = (
+        CheckConstraint(
+            "face_count >= 0",
+            name="ck_face_clusters_face_count",
+        ),
+        Index("ix_face_clusters_user", "user_id"),
+        Index("ix_face_clusters_user_hidden", "user_id", "is_hidden"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    name: Mapped[str] = mapped_column(
+        String(128), nullable=False, default="未命名人物"
+    )
+    cover_face_id: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    centroid_embedding: Mapped[Optional[bytes]] = mapped_column(
+        LargeBinary(length=2048), nullable=True
+    )
+    face_count: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    is_hidden: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="0"
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, default=utc_now_naive
+    )
+
+
+class MediaFace(Base):
+    __tablename__ = "media_faces"
+    __table_args__ = (
+        CheckConstraint(
+            "bbox_x1 >= 0.0 AND bbox_x1 <= 1.0",
+            name="ck_media_faces_bbox_x1",
+        ),
+        CheckConstraint(
+            "bbox_y1 >= 0.0 AND bbox_y1 <= 1.0",
+            name="ck_media_faces_bbox_y1",
+        ),
+        CheckConstraint(
+            "bbox_x2 >= 0.0 AND bbox_x2 <= 1.0",
+            name="ck_media_faces_bbox_x2",
+        ),
+        CheckConstraint(
+            "bbox_y2 >= 0.0 AND bbox_y2 <= 1.0",
+            name="ck_media_faces_bbox_y2",
+        ),
+        CheckConstraint(
+            "bbox_x2 > bbox_x1 AND bbox_y2 > bbox_y1",
+            name="ck_media_faces_bbox_order",
+        ),
+        CheckConstraint(
+            "det_score >= 0.0 AND det_score <= 1.0",
+            name="ck_media_faces_det_score",
+        ),
+        Index("ix_media_faces_media", "media_id"),
+        Index("ix_media_faces_cluster", "cluster_id"),
+        Index(
+            "ix_media_faces_unassigned",
+            "cluster_id",
+            "is_ignored",
+            "media_id",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    media_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("media_items.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    cluster_id: Mapped[Optional[int]] = mapped_column(
+        Integer,
+        ForeignKey("face_clusters.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    bbox_x1: Mapped[float] = mapped_column(Float, nullable=False)
+    bbox_y1: Mapped[float] = mapped_column(Float, nullable=False)
+    bbox_x2: Mapped[float] = mapped_column(Float, nullable=False)
+    bbox_y2: Mapped[float] = mapped_column(Float, nullable=False)
+    det_score: Mapped[float] = mapped_column(Float, nullable=False)
+    embedding: Mapped[bytes] = mapped_column(
+        LargeBinary(length=2048), nullable=False
+    )
+    avatar_path: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    is_hd_avatar: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="0"
+    )
+    is_ignored: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="0"
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, default=utc_now_naive
     )

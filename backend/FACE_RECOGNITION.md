@@ -172,6 +172,52 @@ macOS 应看到 `CoreMLExecutionProvider` 和 `CPUExecutionProvider`；Windows
 GPU 环境通常应看到 `CUDAExecutionProvider`，DirectML 环境应看到
 `DmlExecutionProvider`。
 
+## 后台扫描接口
+
+```text
+POST /api/faces/scan
+GET  /api/faces/scan/status
+```
+
+接口需要现有登录 JWT。普通成员始终扫描自己的媒体，管理员可以在 POST Body
+或 GET 查询参数中传入 `user_id`。
+
+扫描服务只读取 `data/thumbnails/{username}/{year}/{hash}.webp`，因此移动硬盘离线
+时仍可处理。没有检测到人脸的缩略图也会写入 `face_scanned=1`，避免后续重复扫描。
+
+人物聚类与相簿接口：
+
+```text
+POST  /api/faces/cluster
+GET   /api/faces/clusters
+GET   /api/faces/clusters/{cluster_id}/media
+PATCH /api/faces/clusters/{cluster_id}
+POST  /api/faces/clusters/merge
+POST  /api/faces/clusters/{cluster_id}/detach
+```
+
+增量匹配阈值为余弦相似度 `0.50`；剩余人脸使用
+`DBSCAN(eps=0.45, min_samples=2, metric="cosine")`。手动移出的路人会设置
+`media_faces.is_ignored=1`，后续聚类不会再次归组。
+
+### 高清 256×256 人脸头像
+
+新扫描的人脸会在特征向量入库后立即生成头像，不需要等待前端请求。历史数据可
+执行跨平台补全脚本：
+
+```bash
+.venv/bin/python -m backend.backfill_hd_avatars --batch-size 100
+```
+
+Windows 在项目根目录使用相同命令，并先激活对应虚拟环境。
+
+- 原图路径：电脑本地读取 `data/pictures`；外接盘仅在在线时读取其挂载目录。
+- 原图不可用：自动读取本地 WebP 缩略图，并把 `is_hd_avatar` 保持为 `0`。
+- 输出：`data/face_avatars/{user_id}/{face_id}.jpg`，256×256、JPEG quality 90。
+- 裁剪：先执行 EXIF 方向纠正，再以人脸中心扩展 25% 四周余量并做边界裁剪。
+- 访问：`GET /api/faces/avatars/{face_id}`，需要登录，支持图片 URL 的
+  `access_token` 查询参数。
+
 ## Windows EXE 打包注意事项
 
 PyInstaller 需要额外收集 InsightFace、ONNX Runtime 的模型与动态库。后续修改

@@ -236,6 +236,181 @@ class MediaFolderResponse(BaseModel):
     external_disk_count: int
 
 
+class FaceScanRequest(BaseModel):
+    user_id: Optional[int] = Field(default=None, gt=0)
+
+
+class FaceScanStatusResponse(BaseModel):
+    job_id: Optional[str]
+    user_id: int
+    status: Literal[
+        "idle",
+        "queued",
+        "running",
+        "completed",
+        "completed_with_errors",
+        "failed",
+        "cancelled",
+    ]
+    total_items: int
+    processed_items: int
+    succeeded_items: int
+    no_face_items: int
+    faces_detected: int
+    failed_items: int
+    pending_items: int
+    progress_percent: float
+    current_media_id: Optional[int]
+    current_file_name: Optional[str]
+    error_message: Optional[str]
+    errors: list[str]
+    providers: list[str]
+    started_at: Optional[datetime]
+    finished_at: Optional[datetime]
+
+
+class FaceClusterRunRequest(BaseModel):
+    user_id: Optional[int] = Field(default=None, gt=0)
+
+
+class FaceClusterRunResponse(BaseModel):
+    user_id: int
+    incremental_matches: int
+    clusters_created: int
+    dbscan_faces: int
+    remaining_unclustered: int
+    duration_ms: float
+
+
+class FaceClusterResponse(BaseModel):
+    id: int
+    user_id: int
+    name: str
+    cover_face_id: Optional[int]
+    face_count: int
+    is_hidden: bool
+    created_at: datetime
+    cover_thumb_path: Optional[str]
+    cover_thumb_url: Optional[str]
+    cover_width: Optional[int]
+    cover_height: Optional[int]
+    avatar_path: Optional[str]
+    avatar_url: Optional[str]
+    is_hd_avatar: bool
+    bbox_x1: Optional[float]
+    bbox_y1: Optional[float]
+    bbox_x2: Optional[float]
+    bbox_y2: Optional[float]
+
+
+class FaceClusterUpdateRequest(BaseModel):
+    name: Optional[str] = Field(default=None, min_length=1, max_length=128)
+    cover_face_id: Optional[int] = Field(default=None, gt=0)
+    is_hidden: Optional[bool] = None
+
+    @field_validator("name")
+    @classmethod
+    def strip_name(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return None
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("name must not be blank")
+        return normalized
+
+    @model_validator(mode="after")
+    def require_change(self) -> "FaceClusterUpdateRequest":
+        if (
+            self.name is None
+            and self.cover_face_id is None
+            and self.is_hidden is None
+        ):
+            raise ValueError("at least one cluster field must be provided")
+        return self
+
+
+class FaceClusterMergeRequest(BaseModel):
+    source_cluster_ids: list[int] = Field(min_length=1, max_length=100)
+    target_cluster_id: int = Field(gt=0)
+
+    @field_validator("source_cluster_ids")
+    @classmethod
+    def normalize_source_ids(cls, values: list[int]) -> list[int]:
+        normalized = [value for value in values if value > 0]
+        if not normalized:
+            raise ValueError("source_cluster_ids must contain positive IDs")
+        return list(dict.fromkeys(normalized))
+
+
+class FaceClusterDetachRequest(BaseModel):
+    face_ids: list[int] = Field(min_length=1, max_length=10000)
+    action: Literal["new_cluster", "ignore"]
+
+    @field_validator("face_ids")
+    @classmethod
+    def normalize_face_ids(cls, values: list[int]) -> list[int]:
+        normalized = [value for value in values if value > 0]
+        if not normalized:
+            raise ValueError("face_ids must contain positive IDs")
+        return list(dict.fromkeys(normalized))
+
+
+class FaceClusterMediaItemResponse(BaseModel):
+    id: int
+    user_id: int
+    username: str
+    display_name: str
+    file_hash: str
+    file_name: str
+    media_type: Literal["image", "video"]
+    storage_type: Literal["mac_local", "external_disk"]
+    disk_uuid: Optional[str]
+    relative_path: str
+    folder_name: str
+    thumb_path: str
+    thumb_url: str
+    raw_url: str
+    taken_at: datetime
+    width: int
+    height: int
+    duration: float
+    file_size: int
+    created_at: datetime
+    disk_name: Optional[str]
+    is_online: bool
+    is_available: bool
+    face_ids: list[int]
+    faces: list["FaceInMediaResponse"]
+
+
+class FaceInMediaResponse(BaseModel):
+    id: int
+    bbox_x1: float
+    bbox_y1: float
+    bbox_x2: float
+    bbox_y2: float
+    det_score: float
+
+
+FaceClusterMediaItemResponse.model_rebuild()
+
+
+class FaceClusterMediaPageResponse(BaseModel):
+    cluster_id: int
+    total: int
+    page: int
+    page_size: int
+    total_pages: int
+    items: list[FaceClusterMediaItemResponse]
+
+
+class FaceClusterDetachResponse(BaseModel):
+    action: Literal["new_cluster", "ignore"]
+    affected_faces: int
+    original_cluster: Optional[FaceClusterResponse]
+    new_cluster: Optional[FaceClusterResponse]
+
+
 class ArchiveRuleCreate(BaseModel):
     folder_name: str = Field(
         min_length=8,

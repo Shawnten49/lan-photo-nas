@@ -102,6 +102,96 @@ export interface MediaFolderSummary {
   external_disk_count: number;
 }
 
+export type FaceScanStatus =
+  | "idle"
+  | "queued"
+  | "running"
+  | "completed"
+  | "completed_with_errors"
+  | "failed"
+  | "cancelled";
+
+export interface FaceScanProgress {
+  job_id: string | null;
+  user_id: number;
+  status: FaceScanStatus;
+  total_items: number;
+  processed_items: number;
+  succeeded_items: number;
+  no_face_items: number;
+  faces_detected: number;
+  failed_items: number;
+  pending_items: number;
+  progress_percent: number;
+  current_media_id: number | null;
+  current_file_name: string | null;
+  error_message: string | null;
+  errors: string[];
+  providers: string[];
+  started_at: string | null;
+  finished_at: string | null;
+}
+
+export interface FaceCluster {
+  id: number;
+  user_id: number;
+  name: string;
+  cover_face_id: number | null;
+  face_count: number;
+  is_hidden: boolean;
+  created_at: string;
+  cover_thumb_path: string | null;
+  cover_thumb_url: string | null;
+  cover_width: number | null;
+  cover_height: number | null;
+  avatar_path: string | null;
+  avatar_url: string | null;
+  is_hd_avatar: boolean;
+  bbox_x1: number | null;
+  bbox_y1: number | null;
+  bbox_x2: number | null;
+  bbox_y2: number | null;
+}
+
+export interface PersonFaceBox {
+  id: number;
+  bbox_x1: number;
+  bbox_y1: number;
+  bbox_x2: number;
+  bbox_y2: number;
+  det_score: number;
+}
+
+export interface PersonMediaItem extends MediaItem {
+  face_ids: number[];
+  faces: PersonFaceBox[];
+}
+
+export interface PersonMediaPage {
+  cluster_id: number;
+  total: number;
+  page: number;
+  page_size: number;
+  total_pages: number;
+  items: PersonMediaItem[];
+}
+
+export interface FaceClusterRunResult {
+  user_id: number;
+  incremental_matches: number;
+  clusters_created: number;
+  dbscan_faces: number;
+  remaining_unclustered: number;
+  duration_ms: number;
+}
+
+export interface FaceClusterDetachResult {
+  action: "new_cluster" | "ignore";
+  affected_faces: number;
+  original_cluster: FaceCluster | null;
+  new_cluster: FaceCluster | null;
+}
+
 export interface ArchiveRule {
   id: number;
   user_id: number;

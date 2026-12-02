@@ -6,6 +6,7 @@ import {
   Images,
   LayoutDashboard,
   LogOut,
+  ScanFace,
   Smartphone,
   Users,
 } from "lucide-vue-next";
@@ -27,10 +28,14 @@ const phoneConnectionOpen = ref(false);
 const onlineCount = computed(
   () => store.state.disks.filter((disk) => disk.is_online).length,
 );
+function isNavActive(path: string): boolean {
+  return route.path === path || route.path.startsWith(`${path}/`);
+}
 
 const navItems = computed(() => [
   { to: "/dashboard", label: t("nav.dashboard"), icon: LayoutDashboard },
   { to: "/gallery", label: t("nav.timeline"), icon: Images },
+  { to: "/people", label: t("nav.people"), icon: ScanFace },
   { to: "/rules", label: t("nav.rules"), icon: FolderCog },
   { to: "/legacy", label: t("nav.legacy"), icon: DatabaseBackup },
   ...(auth.state.user?.is_admin
@@ -90,16 +95,16 @@ onMounted(() => {
         :key="item.to"
         :to="item.to"
         class="group flex items-center gap-3 rounded-2xl px-3.5 py-3 text-sm font-medium text-white/48 transition hover:bg-white/[0.065] hover:text-white"
-        :class="{ '!bg-white/[0.095] !text-white': route.path === item.to }"
+        :class="{ '!bg-white/[0.095] !text-white': isNavActive(item.to) }"
       >
         <component
           :is="item.icon"
           :size="18"
-          :stroke-width="route.path === item.to ? 2.2 : 1.8"
+          :stroke-width="isNavActive(item.to) ? 2.2 : 1.8"
         />
         <span>{{ item.label }}</span>
         <span
-          v-if="route.path === item.to"
+          v-if="isNavActive(item.to)"
           class="ml-auto h-1.5 w-1.5 rounded-full bg-[#a8d3b5]"
         />
       </RouterLink>
@@ -173,7 +178,7 @@ onMounted(() => {
           :to="item.to"
           :aria-label="item.label"
           class="grid h-9 w-9 shrink-0 place-items-center rounded-full text-black/38 transition"
-          :class="{ 'bg-ink text-white': route.path === item.to }"
+          :class="{ 'bg-ink text-white': isNavActive(item.to) }"
         >
           <component :is="item.icon" :size="17" />
         </RouterLink>

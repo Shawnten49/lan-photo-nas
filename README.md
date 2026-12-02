@@ -187,6 +187,30 @@ macOS 构建脚本会拒绝链接 `/opt/homebrew` 或 `/usr/local` 动态库的 
 授权 API 与其他业务接口一样要求登录 Token。授权文件的签名被篡改或损坏时会
 自动回退为 `FREE`，不会影响已有媒体文件的浏览。
 
+## 🧠 本地人脸特征提取
+
+- `POST /api/faces/scan` 在后台扫描当前成员所有
+  `media_type=image AND face_scanned=0` 的媒体；管理员可通过
+  `{"user_id": 2}` 指定其他家庭成员。
+- `GET /api/faces/scan/status` 返回扫描进度、发现人脸数、无脸图片数、失败数，
+  以及实际启用的 ONNX Runtime Provider。
+- 人脸识别只读取电脑本地 WebP 缩略图，不依赖原图或外接移动硬盘在线状态。
+- 无脸图片和成功提取的图片都会设置 `media_items.face_scanned=1`；读取或推理
+  失败的图片保持 `0`，下次扫描时自动重试。
+- 人脸框使用相对缩略图的 `0.0~1.0` 归一化坐标；512 维 float32 特征在写入
+  `media_faces.embedding` 前执行 L2 归一化。
+- 扫描完成后会立即从电脑原图裁剪 256×256 高清头像；原图位于离线移动硬盘时
+  自动降级使用本地缩略图，并将 `is_hd_avatar` 保持为 `0` 以便下次重试。
+- 高清头像存放于 `data/face_avatars/{user_id}/{face_id}.jpg`，人物接口直接返回
+  `avatar_url`，Web 端不再执行封面头像裁剪。
+- `POST /api/faces/cluster` 先按余弦相似度 `>=0.50` 做增量匹配，再使用
+  `DBSCAN(eps=0.45, min_samples=2, metric="cosine")` 对剩余人脸冷聚类。
+- `GET /api/faces/clusters` 查询人物封面、头像归一化坐标和人数，并支持
+  `include_hidden=true`。
+- 人物支持重命名、隐藏、合并、拆分新人物以及将误识别人脸永久标记为路人。
+- 模型与跨平台依赖安装见
+  [backend/FACE_RECOGNITION.md](backend/FACE_RECOGNITION.md)。
+
 ## 🌐 国际化（简体中文 / English）
 
 管理端、Android、macOS 和 Windows 客户端共享根目录

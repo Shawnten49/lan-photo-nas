@@ -18,9 +18,9 @@ from .database import AsyncSessionLocal, close_db, get_session, init_db
 from .disk_manager import DiskManagerError
 from .mdns import MDNSServiceAdvertiser
 from .models import StorageDisk, User
-from .routers import admin, auth, license, media, rules, system, upload
+from .routers import admin, auth, faces, license, media, rules, system, upload
 from .schemas import DiskCandidateResponse, DiskRegisterRequest, DiskResponse
-from .services import admin_job_service, disk_manager
+from .services import admin_job_service, disk_manager, face_scan_service
 
 
 logger = logging.getLogger(__name__)
@@ -67,6 +67,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         scan_task.cancel()
         await asyncio.gather(scan_task, return_exceptions=True)
         await admin_job_service.shutdown()
+        await face_scan_service.shutdown()
         await asyncio.to_thread(advertiser.stop)
         await close_db()
 
@@ -83,6 +84,7 @@ app.include_router(rules.router)
 app.include_router(auth.router)
 app.include_router(license.router)
 app.include_router(system.router)
+app.include_router(faces.router)
 
 if (WEB_DIST_DIR / "assets").is_dir():
     app.mount(

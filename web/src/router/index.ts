@@ -34,6 +34,18 @@ const router = createRouter({
       meta: { titleKey: "nav.timeline" },
     },
     {
+      path: "/people",
+      name: "people",
+      component: () => import("../views/PeopleWall.vue"),
+      meta: { titleKey: "nav.people" },
+    },
+    {
+      path: "/people/:clusterId(\\d+)",
+      name: "person-detail",
+      component: () => import("../views/PersonDetail.vue"),
+      meta: { titleKey: "nav.people" },
+    },
+    {
       path: "/legacy",
       name: "legacy",
       component: () => import("../views/LegacyImporterView.vue"),

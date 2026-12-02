@@ -13,6 +13,7 @@ DATABASE_PATH = DATA_DIR / "database.db"
 THUMBNAILS_DIR = DATA_DIR / "thumbnails"
 TEMP_DIR = DATA_DIR / "temp"
 PICTURES_DIR = DATA_DIR / "pictures"
+FACE_AVATARS_DIR = DATA_DIR / "face_avatars"
 JWT_SECRET_PATH = DATA_DIR / ".jwt_secret"
 LOGS_DIR = DATA_DIR / "logs"
 WEB_DIST_DIR = get_resource_path("web_dist")
@@ -36,6 +37,7 @@ def ensure_data_dirs() -> None:
         THUMBNAILS_DIR,
         TEMP_DIR,
         PICTURES_DIR,
+        FACE_AVATARS_DIR,
         LOGS_DIR,
     ):
         directory.mkdir(parents=True, exist_ok=True)

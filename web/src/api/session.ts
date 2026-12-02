@@ -37,8 +37,12 @@ export function currentAccessToken(): string {
 
 export function appendAccessToken(path: string): string {
   const token = currentAccessToken();
-  if (!token || !path.startsWith("/api/media/")) return path;
-  if (path.startsWith("/api/media/thumbnail/") || path.startsWith("/api/media/raw/")) {
+  if (!token) return path;
+  const tokenProtectedAsset =
+    path.startsWith("/api/media/thumbnail/") ||
+    path.startsWith("/api/media/raw/") ||
+    path.startsWith("/api/faces/avatars/");
+  if (tokenProtectedAsset) {
     const separator = path.includes("?") ? "&" : "?";
     return `${path}${separator}access_token=${encodeURIComponent(token)}`;
   }

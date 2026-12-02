@@ -76,6 +76,9 @@ async def init_db() -> None:
     async with engine.begin() as connection:
         await connection.run_sync(Base.metadata.create_all)
         await connection.run_sync(_upgrade_existing_schema)
+        await connection.run_sync(_upgrade_face_schema)
+        await connection.run_sync(_upgrade_face_cluster_schema)
+        await connection.run_sync(_upgrade_face_avatar_schema)
         await connection.run_sync(_upgrade_auth_schema)
         legacy_thumbnails = await connection.run_sync(
             _upgrade_thumbnail_paths
@@ -135,6 +138,83 @@ def _derive_folder_name(taken_at: object, relative_path: str) -> str:
         except ValueError:
             parsed = None
     return parsed.strftime("%Y%m") if parsed else "unknown"
+
+
+def _upgrade_face_schema(connection: Connection) -> None:
+    """Add face-recognition state to databases created before this feature."""
+    columns = {
+        row[1]
+        for row in connection.exec_driver_sql(
+            "PRAGMA table_info(media_items)"
+        ).fetchall()
+    }
+    if "face_scanned" not in columns:
+        connection.exec_driver_sql(
+            "ALTER TABLE media_items "
+            "ADD COLUMN face_scanned BOOLEAN NOT NULL DEFAULT 0"
+        )
+    connection.exec_driver_sql(
+        "UPDATE media_items SET face_scanned = 0 "
+        "WHERE face_scanned IS NULL"
+    )
+    connection.exec_driver_sql(
+        "CREATE INDEX IF NOT EXISTS ix_media_items_face_scanned "
+        "ON media_items (face_scanned)"
+    )
+    connection.exec_driver_sql(
+        "CREATE INDEX IF NOT EXISTS ix_media_items_face_pending "
+        "ON media_items (user_id, media_type, face_scanned, id)"
+    )
+
+
+def _upgrade_face_cluster_schema(connection: Connection) -> None:
+    """Add persistent management state for manually ignored faces."""
+    columns = {
+        row[1]
+        for row in connection.exec_driver_sql(
+            "PRAGMA table_info(media_faces)"
+        ).fetchall()
+    }
+    if "is_ignored" not in columns:
+        connection.exec_driver_sql(
+            "ALTER TABLE media_faces "
+            "ADD COLUMN is_ignored BOOLEAN NOT NULL DEFAULT 0"
+        )
+    connection.exec_driver_sql(
+        "UPDATE media_faces SET is_ignored = 0 "
+        "WHERE is_ignored IS NULL"
+    )
+    connection.exec_driver_sql(
+        "CREATE INDEX IF NOT EXISTS ix_media_faces_unassigned "
+        "ON media_faces (cluster_id, is_ignored, media_id)"
+    )
+
+
+def _upgrade_face_avatar_schema(connection: Connection) -> None:
+    """Add cache metadata for pre-cropped square face avatars."""
+    columns = {
+        row[1]
+        for row in connection.exec_driver_sql(
+            "PRAGMA table_info(media_faces)"
+        ).fetchall()
+    }
+    if "avatar_path" not in columns:
+        connection.exec_driver_sql(
+            "ALTER TABLE media_faces ADD COLUMN avatar_path TEXT"
+        )
+    if "is_hd_avatar" not in columns:
+        connection.exec_driver_sql(
+            "ALTER TABLE media_faces "
+            "ADD COLUMN is_hd_avatar BOOLEAN NOT NULL DEFAULT 0"
+        )
+    connection.exec_driver_sql(
+        "UPDATE media_faces SET is_hd_avatar = 0 "
+        "WHERE is_hd_avatar IS NULL"
+    )
+    connection.exec_driver_sql(
+        "CREATE INDEX IF NOT EXISTS ix_media_faces_hd_avatar "
+        "ON media_faces (is_hd_avatar, id)"
+    )
 
 
 def _upgrade_auth_schema(connection: Connection) -> None:

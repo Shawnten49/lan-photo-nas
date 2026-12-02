@@ -75,7 +75,7 @@ def get_settings_path() -> Path:
 
 def ensure_data_dirs(data_root: Path | None = None) -> Path:
     root = data_root or _resolve_unchecked_data_root()
-    for name in ("thumbnails", "temp", "pictures", "logs"):
+    for name in ("thumbnails", "temp", "pictures", "face_avatars", "logs"):
         (root / name).mkdir(parents=True, exist_ok=True)
     (root / "database.db").parent.mkdir(parents=True, exist_ok=True)
     return root

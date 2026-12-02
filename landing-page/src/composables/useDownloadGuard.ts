@@ -3,6 +3,7 @@ import {
   DOWNLOAD_REQUEST_ENDPOINT,
   type DownloadPlatformId,
 } from "../config/links";
+import { i18n } from "../i18n";
 
 type CooldownMap = Record<DownloadPlatformId, number>;
 
@@ -71,7 +72,9 @@ export function useDownloadGuard() {
     if (busyPlatform.value) return;
     const remaining = cooldownRemaining(platform);
     if (remaining > 0) {
-      downloadError.value = `请等待 ${remaining} 秒后再试。`;
+      downloadError.value = i18n.global.t("download.cooldownError", {
+        seconds: remaining,
+      });
       return;
     }
 
@@ -96,8 +99,8 @@ export function useDownloadGuard() {
         }
         throw new Error(
           waitSeconds > 0
-            ? `请求过于频繁，请等待 ${waitSeconds} 秒后再试。`
-            : payload.error || "暂时无法创建下载任务，请稍后重试。",
+            ? i18n.global.t("download.tooFrequent", { seconds: waitSeconds })
+            : payload.error || i18n.global.t("download.unavailable"),
         );
       }
 
@@ -108,7 +111,9 @@ export function useDownloadGuard() {
       window.location.assign(payload.downloadUrl);
     } catch (error) {
       downloadError.value =
-        error instanceof Error ? error.message : "下载失败，请稍后重试。";
+        error instanceof Error
+          ? error.message
+          : i18n.global.t("download.failed");
     } finally {
       busyPlatform.value = null;
     }

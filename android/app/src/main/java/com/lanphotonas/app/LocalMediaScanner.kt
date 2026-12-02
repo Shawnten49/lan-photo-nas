@@ -17,6 +17,7 @@ import com.lanphotonas.app.data.IgnoredMediaDao
 import com.lanphotonas.app.data.MEDIA_TYPE_IMAGE
 import com.lanphotonas.app.data.MEDIA_TYPE_VIDEO
 import com.lanphotonas.app.network.BackendApi
+import com.lanphotonas.app.i18n.RuntimeI18n
 import java.io.IOException
 import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
@@ -64,7 +65,10 @@ data class MediaSyncResult(
 class MediaPermissionRequired(
     val missingPermissions: List<String>,
 ) : SecurityException(
-    "需要照片/视频读取权限：${missingPermissions.joinToString()}",
+    RuntimeI18n.format(
+        "permission.mediaMissing",
+        "permissions" to missingPermissions.joinToString(),
+    ),
 )
 
 class LocalMediaScanner(

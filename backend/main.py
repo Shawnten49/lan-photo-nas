@@ -24,6 +24,11 @@ from .services import admin_job_service, disk_manager
 
 
 logger = logging.getLogger(__name__)
+WEB_INDEX_HEADERS = {
+    "Cache-Control": "no-cache, no-store, must-revalidate",
+    "Pragma": "no-cache",
+    "Expires": "0",
+}
 
 
 def _load_app_version() -> str:
@@ -91,7 +96,7 @@ if (WEB_DIST_DIR / "assets").is_dir():
 async def root() -> Any:
     index_path = WEB_DIST_DIR / "index.html"
     if index_path.is_file():
-        return FileResponse(index_path)
+        return FileResponse(index_path, headers=WEB_INDEX_HEADERS)
     return {
         "service": "LanPhotoNAS",
         "docs": "/docs",
@@ -186,7 +191,7 @@ async def serve_web_app(full_path: str) -> FileResponse:
         raise HTTPException(status_code=404, detail="not_found") from exc
     if candidate.is_file() and candidate != index_path.resolve():
         return FileResponse(candidate)
-    return FileResponse(index_path)
+    return FileResponse(index_path, headers=WEB_INDEX_HEADERS)
 
 
 if __name__ == "__main__":

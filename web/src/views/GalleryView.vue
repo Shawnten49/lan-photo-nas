@@ -24,6 +24,7 @@ import {
   ref,
   watch,
 } from "vue";
+import { useI18n } from "vue-i18n";
 import { assetUrl, getApiErrorMessage } from "../api/client";
 import { listFamilyUsers } from "../api/auth";
 import { getAllTimeline, getMediaFolders, getTimeline } from "../api/media";
@@ -62,6 +63,7 @@ interface MediaGroup {
 const store = useNasStore();
 const auth = useAuthStore();
 const toast = useToast();
+const { t } = useI18n();
 const groupMode = ref<GroupMode>("day");
 const galleryMode = ref<GalleryMode>("timeline");
 const storageFilter = ref<StorageFilter>("all");
@@ -145,11 +147,13 @@ const groups = computed<MediaGroup[]>(() => {
     }));
 });
 
-const filterOptions: { value: StorageFilter; label: string; icon: typeof LayoutGrid }[] = [
-  { value: "all", label: "全部", icon: LayoutGrid },
-  { value: "mac_local", label: "电脑本地", icon: Laptop },
-  { value: "external_disk", label: "移动硬盘", icon: HardDrive },
-];
+const filterOptions = computed<
+  { value: StorageFilter; label: string; icon: typeof LayoutGrid }[]
+>(() => [
+  { value: "all", label: t("common.all"), icon: LayoutGrid },
+  { value: "mac_local", label: t("viewer.localComputer"), icon: Laptop },
+  { value: "external_disk", label: t("viewer.mobileDisk"), icon: HardDrive },
+]);
 
 async function loadPage(reset = false): Promise<void> {
   if (reset) {
@@ -223,12 +227,12 @@ async function toggleWholeGroup(group: MediaGroup): Promise<void> {
     } else {
       for (const item of all) selectedMap.set(item.id, item);
       toast.info(
-        groupMode.value === "month" ? "已选择整月" : "已选择本组",
-        `共加入 ${formatNumber(all.length)} 个媒体项目`,
+        groupMode.value === "month" ? t("gallery.selectedMonth") : t("gallery.selectedGroup"),
+        t("gallery.selectionAdded", { count: formatNumber(all.length) }),
       );
     }
   } catch (cause) {
-    toast.error("选择失败", getApiErrorMessage(cause));
+    toast.error(t("gallery.selectionFailed"), getApiErrorMessage(cause));
   } finally {
     groupSelecting.value = "";
   }
@@ -239,11 +243,11 @@ async function openMigration(): Promise<void> {
   folderMigrationItems.value = [];
   await store.loadDisks();
   if (!selectedMacItems.value.length) {
-    toast.info("没有可迁移项目", "选中项均已在移动硬盘上");
+    toast.info(t("gallery.noMigratable"), t("gallery.noMigratableSelected"));
     return;
   }
   if (!store.state.disks.some((disk) => disk.is_online)) {
-    toast.info("没有在线硬盘", "请先接入并绑定移动硬盘");
+    toast.info(t("gallery.noOnlineDisk"), t("gallery.connectDiskFirst"));
     registerOpen.value = true;
     return;
   }
@@ -276,7 +280,7 @@ async function openFolder(folder: MediaFolderSummary): Promise<void> {
       50_000,
     );
   } catch (cause) {
-    toast.error("文件夹加载失败", getApiErrorMessage(cause));
+    toast.error(t("gallery.folderLoadFailed"), getApiErrorMessage(cause));
   } finally {
     folderDetailLoading.value = false;
   }
@@ -285,11 +289,11 @@ async function openFolder(folder: MediaFolderSummary): Promise<void> {
 async function openFolderMigration(folder: MediaFolderSummary): Promise<void> {
   await store.loadDisks();
   if (folder.mac_local_count === 0) {
-    toast.info("没有电脑本地文件", "该文件夹中的媒体已经全部在移动硬盘上");
+    toast.info(t("gallery.noLocalFiles"), t("gallery.noLocalFilesBody"));
     return;
   }
   if (!store.state.disks.some((disk) => disk.is_online)) {
-    toast.info("没有在线硬盘", "请先接入并绑定移动硬盘");
+    toast.info(t("gallery.noOnlineDisk"), t("gallery.connectDiskFirst"));
     registerOpen.value = true;
     return;
   }
@@ -305,14 +309,14 @@ async function openFolderMigration(folder: MediaFolderSummary): Promise<void> {
       (item) => item.storage_type === "mac_local",
     );
     if (!folderMigrationItems.value.length) {
-      toast.info("没有可迁移文件", "文件夹中的文件已不在电脑本地");
+      toast.info(t("gallery.noMigratable"), t("gallery.localFilesGone"));
       return;
     }
     migrationFolder.value = folder.folder_name;
     migrationFolderUserId.value = folder.user_id;
     migrationOpen.value = true;
   } catch (cause) {
-    toast.error("无法读取文件夹", getApiErrorMessage(cause));
+    toast.error(t("gallery.folderReadFailed"), getApiErrorMessage(cause));
   }
 }
 
@@ -347,14 +351,23 @@ async function onMigrationFinished(job: AdminJob): Promise<void> {
   migrationFolderUserId.value = null;
   folderMigrationItems.value = [];
   if (job.status === "completed") {
-    toast.success("迁移完成", `已安全归档 ${job.succeeded_items} 个媒体文件`);
+    toast.success(
+      t("gallery.migrationComplete"),
+      t("gallery.migratedCount", { count: job.succeeded_items }),
+    );
   } else if (job.status === "completed_with_errors") {
     toast.info(
-      "迁移部分完成",
-      `成功 ${job.succeeded_items} 项，失败 ${job.failed_items} 项`,
+      t("gallery.migrationPartial"),
+      t("gallery.migrationSuccessCount", {
+        succeeded: job.succeeded_items,
+        failed: job.failed_items,
+      }),
     );
   } else {
-    toast.error("迁移失败", job.error_message ?? "请检查硬盘连接后重试");
+    toast.error(
+      t("gallery.migrationFailed"),
+      job.error_message ?? t("gallery.migrationFailedHint"),
+    );
   }
 }
 
@@ -468,12 +481,12 @@ onBeforeUnmount(() => {
 <template>
   <div class="mx-auto max-w-[1680px] px-4 pb-32 pt-7 sm:px-7 sm:pt-9 lg:px-10 lg:pt-12">
     <PageHeader
-      eyebrow="Private gallery"
-      :title="galleryMode === 'timeline' ? '时光轴' : '相册文件夹'"
+      :eyebrow="galleryMode === 'timeline' ? t('gallery.eyebrowTimeline') : t('gallery.eyebrowFolders')"
+      :title="galleryMode === 'timeline' ? t('nav.timeline') : t('nav.folders')"
       :description="
         galleryMode === 'timeline'
-          ? '缩略图常驻电脑。按日期重新遇见照片，或将热数据安全归档到冷盘。'
-          : '按事件和月份目录浏览媒体，并可整包迁移到移动硬盘。'
+          ? t('gallery.timelineDescription')
+          : t('gallery.foldersDescription')
       "
     >
       <button
@@ -483,7 +496,7 @@ onBeforeUnmount(() => {
         @click="toggleSelectionMode"
       >
         <CheckSquare :size="15" />
-        {{ selectionMode ? "退出选择" : "批量选择" }}
+        {{ selectionMode ? t("gallery.selectionOn") : t("gallery.selectionOff") }}
       </button>
       <button
         class="soft-button"
@@ -494,7 +507,7 @@ onBeforeUnmount(() => {
           :size="15"
           :class="{ 'animate-spin': loading || foldersLoading }"
         />
-        刷新
+        {{ t("common.refresh") }}
       </button>
     </PageHeader>
 
@@ -506,13 +519,13 @@ onBeforeUnmount(() => {
               :class="{ 'is-active': galleryMode === 'timeline' }"
               @click="galleryMode = 'timeline'"
             >
-              时光轴
+              {{ t("nav.timeline") }}
             </button>
             <button
               :class="{ 'is-active': galleryMode === 'folders' }"
               @click="galleryMode = 'folders'"
             >
-              按文件夹查看
+              {{ t("nav.folders") }}
             </button>
           </div>
           <div v-if="galleryMode === 'timeline'" class="segmented">
@@ -520,13 +533,13 @@ onBeforeUnmount(() => {
               :class="{ 'is-active': groupMode === 'day' }"
               @click="groupMode = 'day'"
             >
-              按日分组
+              {{ t("gallery.byDay") }}
             </button>
             <button
               :class="{ 'is-active': groupMode === 'month' }"
               @click="groupMode = 'month'"
             >
-              按月分组
+              {{ t("gallery.byMonth") }}
             </button>
           </div>
         </div>
@@ -538,7 +551,7 @@ onBeforeUnmount(() => {
           >
             <Users :size="13" />
             <select v-model="memberFilter" class="bg-transparent pr-1 outline-none">
-              <option value="all">全部成员</option>
+              <option value="all">{{ t("gallery.allMembers") }}</option>
               <option v-for="member in members" :key="member.id" :value="member.id">
                 {{ member.display_name }}
               </option>
@@ -557,7 +570,7 @@ onBeforeUnmount(() => {
             </button>
           </div>
           <span class="rounded-full bg-black/[0.035] px-3 py-2 text-[10px] font-semibold text-black/38">
-            {{ formatNumber(total) }} 项
+            {{ formatNumber(total) }} {{ t("common.items") }}
           </span>
         </div>
         <span
@@ -570,14 +583,14 @@ onBeforeUnmount(() => {
           >
             <Users :size="13" />
             <select v-model="memberFilter" class="bg-transparent pr-1 outline-none">
-              <option value="all">全部成员</option>
+              <option value="all">{{ t("gallery.allMembers") }}</option>
               <option v-for="member in members" :key="member.id" :value="member.id">
                 {{ member.display_name }}
               </option>
             </select>
           </label>
           <span class="rounded-full bg-black/[0.035] px-3 py-2 text-[10px] font-semibold text-black/38">
-            {{ formatNumber(folders.length) }} 个文件夹
+            {{ t("gallery.folderCount", { count: formatNumber(folders.length) }) }}
           </span>
         </span>
       </div>
@@ -587,7 +600,7 @@ onBeforeUnmount(() => {
         class="flex items-center gap-2 rounded-2xl bg-moss-50 px-3.5 py-2.5 text-[11px] leading-relaxed text-moss-700"
       >
         <CheckSquare :size="14" class="shrink-0" />
-        点击项目勾选；在空白区域按住拖拽可框选多个媒体。
+        {{ t("gallery.dragHint") }}
       </div>
     </section>
 
@@ -635,7 +648,7 @@ onBeforeUnmount(() => {
                 {{ group.label }}
               </h2>
               <span class="mb-0.5 text-[11px] text-black/35">
-                {{ formatNumber(group.items.length) }} 项 · {{ formatBytes(group.bytes) }}
+                {{ formatNumber(group.items.length) }} {{ t("common.items") }} · {{ formatBytes(group.bytes) }}
               </span>
             </div>
             <button
@@ -651,10 +664,10 @@ onBeforeUnmount(() => {
               <Check v-else :size="12" />
               {{
                 group.items.every((item) => selectedMap.has(item.id))
-                  ? "取消本组"
+                  ? t("gallery.cancelGroup")
                   : groupMode === "month"
-                    ? "选择整月"
-                    : "选择本日"
+                    ? t("gallery.selectMonth")
+                    : t("gallery.selectDay")
               }}
             </button>
           </div>
@@ -679,7 +692,7 @@ onBeforeUnmount(() => {
           >
             <LoaderCircle v-if="loadingMore" :size="15" class="animate-spin" />
             <CalendarDays v-else :size="15" />
-            {{ loadingMore ? "正在载入…" : "加载更多日期" }}
+            {{ loadingMore ? t("gallery.loadingMore") : t("gallery.loadMore") }}
           </button>
         </div>
       </div>
@@ -688,8 +701,8 @@ onBeforeUnmount(() => {
         <div class="grid h-14 w-14 place-items-center rounded-2xl bg-black/[0.04] text-black/26">
           <ImageIcon :size="24" />
         </div>
-        <p class="mt-5 text-sm font-semibold">当前筛选下没有媒体</p>
-        <p class="mt-1 text-xs text-black/36">尝试切换存储位置，或先关联历史相册。</p>
+        <p class="mt-5 text-sm font-semibold">{{ t("gallery.noMedia") }}</p>
+        <p class="mt-1 text-xs text-black/36">{{ t("gallery.noMediaHint") }}</p>
       </div>
     </div>
 
@@ -703,14 +716,14 @@ onBeforeUnmount(() => {
           <div class="flex items-center gap-3">
             <button
               class="grid h-10 w-10 place-items-center rounded-full bg-white text-black/50 shadow-sm transition hover:text-ink"
-              aria-label="返回文件夹列表"
+              :aria-label="t('gallery.backToFolders')"
               @click="selectedFolder = ''"
             >
               <ArrowLeft :size="17" />
             </button>
             <div>
               <p class="text-[10px] font-bold uppercase tracking-[0.15em] text-moss-600">
-                Folder
+                {{ t("gallery.folderLabel") }}
               </p>
               <h2 class="mt-1 text-2xl font-bold tracking-[-0.03em]">
                 {{ selectedFolder }}
@@ -726,7 +739,7 @@ onBeforeUnmount(() => {
             @click="migrateCurrentFolder"
           >
             <MoveRight :size="15" />
-            整包迁移
+            {{ t("gallery.migrateFolder") }}
           </button>
         </div>
 
@@ -748,7 +761,7 @@ onBeforeUnmount(() => {
           />
         </div>
         <div v-else class="panel mt-5 py-16 text-center text-sm text-black/38">
-          文件夹中没有可显示的媒体
+          {{ t("gallery.folderEmpty") }}
         </div>
       </template>
 
@@ -778,15 +791,15 @@ onBeforeUnmount(() => {
               />
               <span class="absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-black/58 px-2 py-1 text-[9px] font-semibold text-white backdrop-blur">
                 <FolderOpen :size="11" />
-                {{ folder.media_count }} 项
+                {{ folder.media_count }} {{ t("common.items") }}
               </span>
               <span class="absolute right-2.5 top-2.5 rounded-full bg-white/90 px-2 py-1 text-[9px] font-semibold text-ink backdrop-blur">
                 {{
                   folder.storage_location === "mac_local"
-                    ? "电脑本地"
+                    ? t("viewer.localComputer")
                     : folder.storage_location === "external_disk"
-                      ? "移动硬盘"
-                      : "混合"
+                      ? t("viewer.mobileDisk")
+                      : t("gallery.mixed")
                 }}
               </span>
             </button>
@@ -800,8 +813,8 @@ onBeforeUnmount(() => {
                 </p>
                 <p class="mt-1 text-[10px] text-black/36">
                   {{ formatBytes(folder.total_size) }}
-                  · {{ folder.mac_local_count }} 电脑本地 /
-                  {{ folder.external_disk_count }} 硬盘
+                  · {{ folder.mac_local_count }} {{ t("viewer.localComputer") }} /
+                  {{ folder.external_disk_count }} {{ t("viewer.mobileDisk") }}
                 </p>
               </button>
               <button
@@ -810,15 +823,15 @@ onBeforeUnmount(() => {
                 @click="openFolderMigration(folder)"
               >
                 <MoveRight :size="12" />
-                迁移整个文件夹
+                {{ t("gallery.migrateWholeFolder") }}
               </button>
             </div>
           </article>
         </div>
         <div v-else class="panel flex flex-col items-center justify-center px-6 py-20 text-center">
           <Folder :size="28" class="text-black/22" />
-          <p class="mt-4 text-sm font-semibold">尚无归档文件夹</p>
-          <p class="mt-1 text-xs text-black/36">上传媒体或创建归档规则后会显示在这里。</p>
+          <p class="mt-4 text-sm font-semibold">{{ t("gallery.noFolders") }}</p>
+          <p class="mt-1 text-xs text-black/36">{{ t("gallery.noFoldersHint") }}</p>
         </div>
       </template>
     </section>
@@ -834,15 +847,15 @@ onBeforeUnmount(() => {
               {{ selectedMap.size }}
             </span>
             <div class="min-w-0">
-              <p class="truncate text-sm font-semibold">已选择 {{ selectedMap.size }} 项</p>
+              <p class="truncate text-sm font-semibold">{{ t("gallery.selected", { count: selectedMap.size }) }}</p>
               <p class="mt-0.5 text-[10px] text-white/38">
-                {{ selectedMacItems.length }} 项可迁移 · {{ formatBytes(selectedBytes) }}
+                {{ selectedMacItems.length }} {{ t("common.items") }} · {{ formatBytes(selectedBytes) }}
               </p>
             </div>
           </div>
           <button
             class="rounded-full p-2.5 text-white/45 transition hover:bg-white/10 hover:text-white"
-            aria-label="清空选择"
+            :aria-label="t('common.clear')"
             @click="clearSelection"
           >
             <X :size="17" />
@@ -853,7 +866,7 @@ onBeforeUnmount(() => {
             @click="openMigration"
           >
             <MoveRight :size="15" />
-            迁移至移动硬盘
+            {{ t("gallery.migrateToDisk") }}
           </button>
         </div>
       </div>

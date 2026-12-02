@@ -53,7 +53,6 @@ function openModal(message = ""): void {
 }
 
 function closeModal(): void {
-  if (state.activating) return;
   state.modalOpen = false;
   state.guideMessage = "";
   state.error = "";

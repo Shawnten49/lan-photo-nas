@@ -12,6 +12,7 @@ import { getApiErrorMessage } from "../api/client";
 import { getDiskCandidates, registerDisk } from "../api/disks";
 import type { DiskCandidate, StorageDisk } from "../api/types";
 import { useToast } from "../composables/useToast";
+import { i18n } from "../i18n";
 
 const props = defineProps<{
   open: boolean;
@@ -56,11 +57,11 @@ function chooseCandidate(candidate: DiskCandidate): void {
 
 async function submit(): Promise<void> {
   if (!selectedCandidate.value) {
-    error.value = "请选择一个挂载卷";
+    error.value = i18n.global.t("disk.selectVolume");
     return;
   }
   if (!alias.value.trim()) {
-    error.value = "请输入硬盘别名";
+    error.value = i18n.global.t("disk.aliasRequired");
     return;
   }
   registering.value = true;
@@ -70,7 +71,10 @@ async function submit(): Promise<void> {
       mount_path: selectedCandidate.value.mount_path,
       disk_name: alias.value.trim(),
     });
-    toast.success("移动硬盘已绑定", `${disk.disk_name} 现在可用于冷存储迁移`);
+    toast.success(
+      i18n.global.t("disk.bound"),
+      i18n.global.t("disk.boundBody", { name: disk.disk_name }),
+    );
     emit("registered", disk);
     emit("close");
   } catch (cause) {
@@ -108,10 +112,8 @@ watch(
                 <ScanLine :size="20" />
               </div>
               <div>
-                <h2 class="text-xl font-bold tracking-tight">绑定移动硬盘</h2>
-                <p class="mt-1 text-xs text-black/42">
-                  识别到挂载卷后写入专属 UUID 标识。
-                </p>
+                <h2 class="text-xl font-bold tracking-tight">{{ $t("disk.bindTitle") }}</h2>
+                <p class="mt-1 text-xs text-black/42">{{ $t("disk.bindDescription") }}</p>
               </div>
             </div>
             <button class="rounded-full p-2 text-black/35 hover:bg-black/5" @click="emit('close')">
@@ -122,7 +124,7 @@ watch(
           <div class="p-6">
             <div class="flex items-center justify-between">
               <p class="text-xs font-bold uppercase tracking-[0.12em] text-black/40">
-                /Volumes 挂载卷
+                {{ $t("disk.mountVolumes") }}
               </p>
               <button
                 class="inline-flex items-center gap-1.5 text-xs font-semibold text-moss-700 disabled:opacity-40"
@@ -130,7 +132,7 @@ watch(
                 @click="loadCandidates"
               >
                 <RefreshCw :size="13" :class="{ 'animate-spin': loading }" />
-                重新扫描
+                {{ $t("disk.rescan") }}
               </button>
             </div>
 
@@ -162,7 +164,7 @@ watch(
                       class="rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide"
                       :class="candidate.metadata ? 'bg-moss-100 text-moss-700' : 'bg-amber-100 text-amber-700'"
                     >
-                      {{ candidate.metadata ? "已识别" : "新硬盘" }}
+                      {{ candidate.metadata ? $t("disk.recognized") : $t("disk.new") }}
                     </span>
                   </div>
                   <p class="mt-1 truncate font-mono text-[10px] text-black/34">
@@ -178,20 +180,20 @@ watch(
             </div>
             <div v-else class="mt-4 rounded-2xl border border-dashed border-black/10 bg-white/60 p-8 text-center">
               <HardDrive :size="24" class="mx-auto text-black/22" />
-              <p class="mt-3 text-sm font-semibold text-black/55">未发现可用挂载卷</p>
-              <p class="mt-1 text-xs text-black/35">请接入移动硬盘后重新扫描。</p>
+              <p class="mt-3 text-sm font-semibold text-black/55">{{ $t("disk.noVolumes") }}</p>
+              <p class="mt-1 text-xs text-black/35">{{ $t("disk.connectHint") }}</p>
             </div>
 
             <div class="mt-5">
               <label class="text-xs font-semibold text-black/58" for="disk-alias">
-                硬盘别名
+                {{ $t("disk.alias") }}
               </label>
               <input
                 id="disk-alias"
                 v-model="alias"
                 class="form-input mt-2"
                 maxlength="255"
-                placeholder="例如：1号冷备盘 · 2020-2025"
+                :placeholder="$t('disk.aliasPlaceholder')"
               />
             </div>
 
@@ -204,7 +206,7 @@ watch(
           </div>
 
           <div class="flex items-center justify-end gap-2 border-t border-black/[0.06] px-6 py-4">
-            <button class="soft-button" @click="emit('close')">取消</button>
+            <button class="soft-button" @click="emit('close')">{{ $t("common.cancel") }}</button>
             <button
               class="primary-button"
               :disabled="registering || !selectedPath || !alias.trim()"
@@ -212,7 +214,7 @@ watch(
             >
               <LoaderCircle v-if="registering" :size="16" class="animate-spin" />
               <HardDrive v-else :size="16" />
-              {{ registering ? "正在绑定…" : "绑定此硬盘" }}
+              {{ registering ? $t("disk.binding") : $t("disk.bindAction") }}
             </button>
           </div>
         </div>

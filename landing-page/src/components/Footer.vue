@@ -13,26 +13,26 @@ const year = new Date().getFullYear();
         <div>
           <LogoMark />
           <p class="mt-4 max-w-xl text-sm leading-7 text-slate-500">
-            把照片留在家里，把掌控权留给自己。
+            {{ $t("footer.tagline") }}
           </p>
           <div class="mt-5 flex max-w-xl items-start gap-3 rounded-2xl border border-emerald-100 bg-emerald-50/70 px-4 py-3.5">
             <span class="mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg bg-white text-emerald-600 shadow-sm">
               <ShieldCheck :size="15" />
             </span>
             <div>
-              <p class="text-[11px] font-extrabold text-emerald-900">隐私承诺</p>
-              <p class="mt-1 text-[11px] leading-5 text-emerald-800/70">100% 本地运行，不收集任何用户照片与隐私数据。</p>
+              <p class="text-[11px] font-extrabold text-emerald-900">{{ $t("footer.privacyTitle") }}</p>
+              <p class="mt-1 text-[11px] leading-5 text-emerald-800/70">{{ $t("footer.privacyBody") }}</p>
             </div>
           </div>
         </div>
 
         <div class="flex flex-col gap-4 lg:items-end">
-          <nav class="flex flex-wrap gap-x-5 gap-y-2 text-[11px] font-semibold text-slate-500" aria-label="页脚导航">
-            <a href="#features" class="transition hover:text-ink">核心特性</a>
-            <a href="#compare" class="transition hover:text-ink">对比优势</a>
-            <a href="#download" class="transition hover:text-ink">下载试用</a>
-            <a href="#pricing" class="transition hover:text-ink">价格方案</a>
-            <a href="#faq" class="transition hover:text-ink">常见问题</a>
+          <nav class="flex flex-wrap gap-x-5 gap-y-2 text-[11px] font-semibold text-slate-500" :aria-label="$t('footer.footerNav')">
+            <a href="#features" class="transition hover:text-ink">{{ $t("nav.features") }}</a>
+            <a href="#compare" class="transition hover:text-ink">{{ $t("nav.compare") }}</a>
+            <a href="#download" class="transition hover:text-ink">{{ $t("nav.download") }}</a>
+            <a href="#pricing" class="transition hover:text-ink">{{ $t("nav.pricing") }}</a>
+            <a href="#faq" class="transition hover:text-ink">{{ $t("nav.faq") }}</a>
           </nav>
           <a
             :href="PERSONAL_HOME_URL"
@@ -40,7 +40,7 @@ const year = new Date().getFullYear();
             rel="noopener noreferrer"
             class="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-500 transition hover:text-brand-600"
           >
-            访问个人主页
+            {{ $t("footer.personalHome") }}
             <ArrowUpRight :size="13" />
           </a>
         </div>
@@ -50,7 +50,7 @@ const year = new Date().getFullYear();
         <p>© {{ year }} LanPhotoNAS. All rights reserved.</p>
         <p class="flex items-center gap-1.5">
           <Heart :size="11" class="text-rose-400" />
-          Made for private memories · LOCAL ONLY
+          {{ $t("footer.madeFor") }}
         </p>
       </div>
     </div>

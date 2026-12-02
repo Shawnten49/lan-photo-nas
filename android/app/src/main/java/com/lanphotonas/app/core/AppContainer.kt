@@ -10,11 +10,14 @@ import com.lanphotonas.app.network.BackendApi
 import com.lanphotonas.app.network.AuthStore
 import com.lanphotonas.app.network.ConnectionManager
 import com.lanphotonas.app.network.ServerLicenseManager
+import com.lanphotonas.app.i18n.LocalizationManager
+import com.lanphotonas.app.i18n.RuntimeI18n
 import com.lanphotonas.app.upload.UploadScheduler
 import com.lanphotonas.app.upload.UploadManager
 
 class AppContainer(context: Context) {
     private val appContext = context.applicationContext
+    val localization: LocalizationManager = LocalizationManager(appContext)
     val authStore: AuthStore = AuthStore(appContext)
     val connectionManager: ConnectionManager = ConnectionManager(appContext)
     val database: LocalMediaDatabase = LocalMediaDatabase.getInstance(appContext)
@@ -45,6 +48,7 @@ class AppContainer(context: Context) {
     )
 
     init {
+        RuntimeI18n.attach(localization)
         connectionManager.start()
     }
 }

@@ -1,3 +1,5 @@
+import { currentIntlLocale, i18n } from "../i18n";
+
 export function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
   const units = ["B", "KB", "MB", "GB", "TB", "PB"];
@@ -10,7 +12,7 @@ export function formatBytes(bytes: number): string {
 }
 
 export function formatNumber(value: number): string {
-  return new Intl.NumberFormat("zh-CN").format(value);
+  return new Intl.NumberFormat(currentIntlLocale()).format(value);
 }
 
 function parseDate(value: string, assumeUtc: boolean): Date {
@@ -23,10 +25,10 @@ export function formatDate(
   withTime = false,
   assumeUtc = true,
 ): string {
-  if (!value) return "从未";
+  if (!value) return i18n.global.t("common.never");
   const date = parseDate(value, assumeUtc);
   if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat("zh-CN", {
+  return new Intl.DateTimeFormat(currentIntlLocale(), {
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
@@ -55,12 +57,12 @@ export function formatDuration(seconds: number): string {
 export function groupLabel(dateValue: string, mode: "day" | "month"): string {
   const date = parseDate(dateValue, false);
   if (mode === "month") {
-    return new Intl.DateTimeFormat("zh-CN", {
+    return new Intl.DateTimeFormat(currentIntlLocale(), {
       year: "numeric",
       month: "long",
     }).format(date);
   }
-  return new Intl.DateTimeFormat("zh-CN", {
+  return new Intl.DateTimeFormat(currentIntlLocale(), {
     year: "numeric",
     month: "long",
     day: "numeric",

@@ -67,6 +67,9 @@ import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
 import com.lanphotonas.app.MainUiState
 import com.lanphotonas.app.NsdDiscoveryHelper
+import com.lanphotonas.app.i18n.AppLanguage
+import com.lanphotonas.app.i18n.LocalAppStrings
+import com.lanphotonas.app.i18n.RuntimeI18n
 import com.lanphotonas.app.network.ConnectionState
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -83,11 +86,14 @@ enum class ServerConfigMode {
 fun ServerConfigScreen(
     state: MainUiState,
     initialMode: ServerConfigMode,
+    language: AppLanguage,
+    onLanguageChange: (AppLanguage) -> Unit,
     onBack: () -> Unit,
     onConnect: suspend (String) -> Result<NsdDiscoveryHelper.Endpoint>,
     onConnected: () -> Unit,
     onRefreshLicense: () -> Unit,
 ) {
+    val strings = LocalAppStrings.current
     var mode by remember(initialMode) { mutableStateOf(initialMode) }
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
@@ -104,7 +110,7 @@ fun ServerConfigScreen(
             },
             onFailure = { cause ->
                 busy = false
-                error = cause.message ?: "连接失败"
+                error = cause.message ?: strings["server.testing"]
                 false
             },
         )
@@ -132,14 +138,14 @@ fun ServerConfigScreen(
                 ) {
                     Icon(
                         Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = "返回",
+                        contentDescription = strings["viewer.back"],
                     )
                 }
                 Text(
                     when (mode) {
-                        ServerConfigMode.HOME -> "服务器连接"
-                        ServerConfigMode.SCAN -> "扫码连接"
-                        ServerConfigMode.MANUAL -> "手动输入地址"
+                        ServerConfigMode.HOME -> strings["server.title"]
+                        ServerConfigMode.SCAN -> strings["server.scanTitle"]
+                        ServerConfigMode.MANUAL -> strings["server.manualTitle"]
                     },
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
@@ -149,6 +155,8 @@ fun ServerConfigScreen(
             when (mode) {
                 ServerConfigMode.HOME -> ServerConnectionHome(
                     state = state,
+                    language = language,
+                    onLanguageChange = onLanguageChange,
                     onScan = { mode = ServerConfigMode.SCAN },
                     onManual = { mode = ServerConfigMode.MANUAL },
                     onRefreshLicense = onRefreshLicense,
@@ -163,7 +171,7 @@ fun ServerConfigScreen(
                                 val address = runCatching {
                                     parseLanPhotoPayload(payload)
                                 }.getOrElse { cause ->
-                                    error = cause.message ?: "二维码内容无效"
+                                    error = cause.message ?: strings["server.qrInvalid"]
                                     null
                                 }
                                 if (address != null) {
@@ -200,10 +208,13 @@ fun ServerConfigScreen(
 @Composable
 private fun ServerConnectionHome(
     state: MainUiState,
+    language: AppLanguage,
+    onLanguageChange: (AppLanguage) -> Unit,
     onScan: () -> Unit,
     onManual: () -> Unit,
     onRefreshLicense: () -> Unit,
 ) {
+    val strings = LocalAppStrings.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -216,10 +227,11 @@ private fun ServerConnectionHome(
             shape = RoundedCornerShape(24.dp),
         ) {
             Column(Modifier.padding(20.dp)) {
-                Text("当前连接", style = MaterialTheme.typography.labelMedium)
+                Text(strings["server.current"], style = MaterialTheme.typography.labelMedium)
                 Text(
                     when (val connection = state.connectionState) {
-                        is ConnectionState.Connected -> "已连接 ${connection.endpoint.deviceName}"
+                        is ConnectionState.Connected ->
+                            strings.format("server.connected", "name" to connection.endpoint.deviceName)
                         is ConnectionState.Reconnecting -> connection.reason
                         is ConnectionState.Disconnected -> connection.reason
                     },
@@ -228,7 +240,7 @@ private fun ServerConnectionHome(
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    state.activeServerUrl.ifBlank { "尚未保存服务器地址" },
+                    state.activeServerUrl.ifBlank { strings["server.noSavedAddress"] },
                     modifier = Modifier.padding(top = 4.dp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -243,17 +255,23 @@ private fun ServerConnectionHome(
         )
 
         Text(
-            "连接方式",
+            strings["server.connectionMethod"],
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Bold,
         )
+        Text(
+            strings["language.label"],
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+        )
+        LanguageSelector(current = language, onSelect = onLanguageChange)
         Button(
             onClick = onScan,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(52.dp),
         ) {
-            Text("扫码连接")
+            Text(strings["server.scan"])
         }
         OutlinedButton(
             onClick = onManual,
@@ -261,11 +279,10 @@ private fun ServerConnectionHome(
                 .fillMaxWidth()
                 .height(52.dp),
         ) {
-            Text("手动输入 IP 与端口")
+            Text(strings["server.manual"])
         }
         Text(
-            "优先使用缓存地址静默连接；失败后自动进行一次性 mDNS 扫描。" +
-                "跨网段、热点或 VPN 环境可使用电脑后台生成的二维码。",
+            strings["server.priorityHint"],
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -278,6 +295,7 @@ private fun ManualConnectionForm(
     error: String,
     onConnect: (String) -> Unit,
 ) {
+    val strings = LocalAppStrings.current
     var ip by remember { mutableStateOf("") }
     var port by remember { mutableStateOf("8000") }
     var localError by remember { mutableStateOf("") }
@@ -291,7 +309,7 @@ private fun ManualConnectionForm(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Text(
-            "输入电脑服务端的局域网 IPv4 地址和 LanPhotoNAS 端口。",
+            strings["server.manualHint"],
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         OutlinedTextField(
@@ -301,7 +319,7 @@ private fun ManualConnectionForm(
                 localError = ""
             },
             modifier = Modifier.fillMaxWidth(),
-            label = { Text("IP 地址") },
+            label = { Text(strings["server.ip"]) },
             placeholder = { Text("192.168.1.105") },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             singleLine = true,
@@ -313,7 +331,7 @@ private fun ManualConnectionForm(
                 localError = ""
             },
             modifier = Modifier.fillMaxWidth(),
-            label = { Text("端口") },
+            label = { Text(strings["server.port"]) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             singleLine = true,
         )
@@ -321,9 +339,9 @@ private fun ManualConnectionForm(
             onClick = {
                 val portNumber = port.toIntOrNull()
                 if (!IPV4_REGEX.matches(ip.trim())) {
-                    localError = "请输入有效的 IPv4 地址"
+                    localError = strings["server.invalidIp"]
                 } else if (portNumber == null || portNumber !in 1..65535) {
-                    localError = "端口必须在 1～65535 之间"
+                    localError = strings["server.invalidPort"]
                 } else {
                     onConnect("${ip.trim()}:$portNumber")
                 }
@@ -339,7 +357,7 @@ private fun ManualConnectionForm(
                     strokeWidth = 2.dp,
                 )
             } else {
-                Text("测试并连接")
+                Text(strings["server.test"])
             }
         }
         if (validationError.isNotBlank()) {
@@ -354,6 +372,7 @@ private fun ManualConnectionForm(
 
 @Composable
 private fun ConnectingPanel() {
+    val strings = LocalAppStrings.current
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -363,7 +382,7 @@ private fun ConnectingPanel() {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             CircularProgressIndicator()
             Spacer(Modifier.height(14.dp))
-            Text("正在测试服务器连接…")
+            Text(strings["server.testing"])
         }
     }
 }
@@ -371,6 +390,7 @@ private fun ConnectingPanel() {
 @Composable
 @SuppressLint("UnsafeOptInUsageError")
 private fun ColumnScope.QrScanner(onPayload: (String) -> Unit) {
+    val strings = LocalAppStrings.current
     val context = LocalContext.current
     var granted by remember {
         mutableStateOf(
@@ -402,9 +422,9 @@ private fun ColumnScope.QrScanner(onPayload: (String) -> Unit) {
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.error,
             )
-            Text("扫码需要相机权限")
+            Text(strings["camera.permission"])
             Button(onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) }) {
-                Text("授权相机")
+                Text(strings["camera.grant"])
             }
         }
         return
@@ -462,7 +482,7 @@ private fun ColumnScope.QrScanner(onPayload: (String) -> Unit) {
                         analysis,
                     )
                 }.onFailure { cause ->
-                    cameraError = cause.message ?: "无法启动相机"
+                cameraError = cause.message ?: strings["camera.startFailed"]
                 }
             },
             mainExecutor,
@@ -518,7 +538,7 @@ private fun ColumnScope.QrScanner(onPayload: (String) -> Unit) {
             ) {}
         }
         Text(
-            "将电脑后台的二维码放入框内",
+            strings["camera.qrHint"],
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(bottom = 24.dp)
@@ -564,15 +584,15 @@ private fun analyzeQrImage(
 
 private fun parseLanPhotoPayload(raw: String): String {
     val json = runCatching { JSONObject(raw) }.getOrElse {
-        throw IllegalArgumentException("二维码不是有效的 JSON")
+            throw IllegalArgumentException(RuntimeI18n.get("camera.invalidJson"))
     }
     require(json.optString("protocol") == "lanphoto") {
-        "二维码协议不是 lanphoto"
+            RuntimeI18n.get("camera.invalidProtocol")
     }
     val ip = json.optString("ip").trim()
     val port = json.optInt("port", -1)
-    require(IPV4_REGEX.matches(ip)) { "二维码中的 IP 地址无效" }
-    require(port in 1..65535) { "二维码中的端口无效" }
+        require(IPV4_REGEX.matches(ip)) { RuntimeI18n.get("camera.invalidIp") }
+        require(port in 1..65535) { RuntimeI18n.get("camera.invalidPort") }
     // Reuse the same LAN address validation as manual input.
     NsdDiscoveryHelper.manualEndpoint("$ip:$port")
     return "$ip:$port"

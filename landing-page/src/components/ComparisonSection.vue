@@ -1,36 +1,39 @@
 <script setup lang="ts">
 import { Check, Cloud, ServerCog, ShieldCheck, Sparkles } from "lucide-vue-next";
+import { computed } from "vue";
+import { useI18n } from "vue-i18n";
 
-const rows = [
+const { t } = useI18n();
+const rows = computed(() => [
   {
-    label: "成本",
+    label: t("compare.cost"),
     icon: "¥",
-    cloud: "¥300+ / 年起，容量越大越贵",
-    nas: "设备 ¥3,000+，还需另购硬盘",
-    lan: "¥0 额外硬件，复用现有电脑与硬盘",
+    cloud: t("compare.cloudCost"),
+    nas: t("compare.nasCost"),
+    lan: t("compare.lanCost"),
   },
   {
-    label: "速度",
+    label: t("compare.speed"),
     icon: "↗",
-    cloud: "受公网上行与会员限速影响",
-    nas: "局域网表现良好",
-    lan: "局域网直连，跑满路由器带宽",
+    cloud: t("compare.cloudSpeed"),
+    nas: t("compare.nasSpeed"),
+    lan: t("compare.lanSpeed"),
   },
   {
-    label: "隐私",
+    label: t("compare.privacy"),
     icon: "◎",
-    cloud: "数据经过第三方服务器",
-    nas: "本地存储，但配置门槛较高",
-    lan: "100% 纯局域网，源头无公网暴露",
+    cloud: t("compare.cloudPrivacy"),
+    nas: t("compare.nasPrivacy"),
+    lan: t("compare.lanPrivacy"),
   },
   {
-    label: "冷数据管理",
+    label: t("compare.cold"),
     icon: "▤",
-    cloud: "长期归档依赖持续续费",
-    nas: "盘位与硬盘扩展成本持续增加",
-    lan: "热数据在电脑，冷数据原子迁移至硬盘",
+    cloud: t("compare.cloudCold"),
+    nas: t("compare.nasCold"),
+    lan: t("compare.lanCold"),
   },
-];
+]);
 </script>
 
 <template>
@@ -44,15 +47,15 @@ const rows = [
             <span class="grid size-5 place-items-center rounded-full bg-brand-100">
               <Sparkles :size="11" />
             </span>
-            为什么选择 LanPhotoNAS
+            {{ t("compare.eyebrow") }}
           </p>
           <h2 class="section-title max-w-3xl">
-            <span class="block">不租云，不堆硬件。</span>
-            <span class="block">用已有设备解决真实问题</span>
+            <span class="block">{{ t("compare.title1") }}</span>
+            <span class="block">{{ t("compare.title2") }}</span>
           </h2>
         </div>
         <p class="section-copy max-w-md lg:text-right">
-          专业 NAS 能力不一定需要专业 NAS 的价格。比较总成本、访问速度和数据边界后，答案很直接。
+          {{ t("compare.description") }}
         </p>
       </div>
 
@@ -61,17 +64,17 @@ const rows = [
           <table class="w-full table-fixed border-collapse text-left">
             <thead>
               <tr class="border-b border-slate-200 bg-white">
-                <th class="w-[17%] px-6 py-5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-slate-400">对比维度</th>
+                <th class="w-[17%] px-6 py-5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-slate-400">{{ t("compare.dimension") }}</th>
                 <th class="w-[26%] px-5 py-5">
                   <div class="flex items-center gap-2 text-sm font-bold text-slate-600">
                     <span class="grid size-8 place-items-center rounded-lg bg-slate-100 text-slate-400"><Cloud :size="16" /></span>
-                    传统商业网盘
+                    {{ t("compare.cloud") }}
                   </div>
                 </th>
                 <th class="w-[26%] px-5 py-5">
                   <div class="flex items-center gap-2 text-sm font-bold text-slate-600">
                     <span class="grid size-8 place-items-center rounded-lg bg-slate-100 text-slate-400"><ServerCog :size="16" /></span>
-                    数千元专业 NAS
+                    {{ t("compare.nas") }}
                   </div>
                 </th>
                 <th class="relative w-[31%] overflow-hidden bg-ink px-5 py-5 text-white">
@@ -79,7 +82,7 @@ const rows = [
                   <div class="relative flex items-center gap-2 text-sm font-extrabold">
                     <span class="grid size-8 place-items-center rounded-lg bg-brand-600 text-white shadow-blue"><ShieldCheck :size="16" /></span>
                     LanPhotoNAS
-                    <span class="ml-auto rounded-full bg-white/10 px-2 py-1 text-[8px] font-extrabold uppercase tracking-[0.12em] text-indigo-200">推荐</span>
+                    <span class="ml-auto rounded-full bg-white/10 px-2 py-1 text-[8px] font-extrabold uppercase tracking-[0.12em] text-indigo-200">{{ t("compare.recommended") }}</span>
                   </div>
                 </th>
               </tr>
@@ -111,7 +114,7 @@ const rows = [
             <div class="flex items-center gap-2 text-sm font-extrabold">
               <span class="grid size-7 place-items-center rounded-lg bg-brand-600"><ShieldCheck :size="14" /></span>
               LanPhotoNAS
-              <span class="ml-auto rounded-full bg-white/10 px-2 py-1 text-[8px] font-extrabold uppercase tracking-wider text-indigo-200">推荐</span>
+              <span class="ml-auto rounded-full bg-white/10 px-2 py-1 text-[8px] font-extrabold uppercase tracking-wider text-indigo-200">{{ t("compare.recommended") }}</span>
             </div>
           </div>
           <article v-for="row in rows" :key="row.label" class="rounded-2xl border border-slate-200 bg-white p-4">
@@ -124,18 +127,18 @@ const rows = [
               {{ row.lan }}
             </div>
             <div class="mt-3 grid grid-cols-2 gap-3 text-[11px] leading-5 text-slate-500">
-              <p><span class="mb-1 block font-bold text-slate-400">商业网盘</span>{{ row.cloud }}</p>
-              <p><span class="mb-1 block font-bold text-slate-400">专业 NAS</span>{{ row.nas }}</p>
+              <p><span class="mb-1 block font-bold text-slate-400">{{ t("compare.cloudShort") }}</span>{{ row.cloud }}</p>
+              <p><span class="mb-1 block font-bold text-slate-400">{{ t("compare.nasShort") }}</span>{{ row.nas }}</p>
             </div>
           </article>
         </div>
       </div>
 
       <div class="mt-6 flex flex-wrap items-center justify-center gap-x-8 gap-y-3 text-[11px] font-bold text-slate-500">
-        <span class="flex items-center gap-1.5"><Check :size="13" class="text-emerald-600" />零硬件成本</span>
-        <span class="flex items-center gap-1.5"><Check :size="13" class="text-emerald-600" />局域网满速</span>
-        <span class="flex items-center gap-1.5"><Check :size="13" class="text-emerald-600" />纯本地隐私</span>
-        <span class="flex items-center gap-1.5"><Check :size="13" class="text-emerald-600" />一次买断</span>
+        <span class="flex items-center gap-1.5"><Check :size="13" class="text-emerald-600" />{{ t("compare.zeroHardware") }}</span>
+        <span class="flex items-center gap-1.5"><Check :size="13" class="text-emerald-600" />{{ t("compare.fullSpeed") }}</span>
+        <span class="flex items-center gap-1.5"><Check :size="13" class="text-emerald-600" />{{ t("compare.localPrivacy") }}</span>
+        <span class="flex items-center gap-1.5"><Check :size="13" class="text-emerald-600" />{{ t("compare.lifetime") }}</span>
       </div>
     </div>
   </section>

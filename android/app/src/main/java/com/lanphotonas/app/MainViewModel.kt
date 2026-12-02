@@ -10,6 +10,9 @@ import com.lanphotonas.app.network.AuthSession
 import com.lanphotonas.app.network.AuthUser
 import com.lanphotonas.app.network.ConnectionState
 import com.lanphotonas.app.network.ServerLicenseStatus
+import com.lanphotonas.app.i18n.AppLanguage
+import com.lanphotonas.app.i18n.AppStrings
+import com.lanphotonas.app.i18n.RuntimeI18n
 import com.lanphotonas.app.ui.UnifiedMedia
 import com.lanphotonas.app.ui.mergeFolderTimeline
 import com.lanphotonas.app.ui.mergeTimeline
@@ -52,7 +55,7 @@ data class MainUiState(
     val authError: String = "",
     val connectionState: ConnectionState = ConnectionState.Disconnected(
         endpoint = null,
-        reason = "等待局域网服务发现",
+        reason = RuntimeI18n.get("connection.waiting"),
     ),
     val showConnectionFallback: Boolean = false,
     val licenseStatus: ServerLicenseStatus = ServerLicenseStatus(),
@@ -76,6 +79,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val connectionManager = container.connectionManager
     private val licenseManager = container.serverLicenseManager
     private val timelineMutex = Mutex()
+    private val localization = container.localization
+    val language = localization.language
     private var fallbackJob: kotlinx.coroutines.Job? = null
 
     private val _uiState = MutableStateFlow(
@@ -89,6 +94,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     )
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
     val authSession: StateFlow<AuthSession?> = authStore.session
+
+    fun stringsFor(language: AppLanguage): AppStrings =
+        localization.stringsFor(language)
+
+    fun setLanguage(language: AppLanguage) {
+        localization.setLanguage(language)
+    }
 
     init {
         observeConnection()
@@ -108,7 +120,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun selectServer(baseUrl: String) {
         _uiState.update {
-            it.copy(activeServerUrl = baseUrl, message = "已选择服务器 $baseUrl")
+            it.copy(
+                activeServerUrl = baseUrl,
+                message = RuntimeI18n.format("server.selected", "url" to baseUrl),
+            )
         }
         if (authStore.session.value == null) loadAuthUsers()
         else refreshTimeline()
@@ -130,12 +145,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         endpoints = listOf(endpoint),
                         activeServerUrl = endpoint.baseUrl,
                         error = "",
-                        message = "手动服务器已保存",
+                    message = RuntimeI18n.get("server.manualSaved"),
                     )
                 }
             }.onFailure { error ->
                 _uiState.update {
-                    it.copy(error = error.message ?: "手动地址无效")
+                    it.copy(error = error.message ?: RuntimeI18n.get("server.invalidManual"))
                 }
             }
         }
@@ -145,7 +160,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val baseUrl = _uiState.value.activeServerUrl
         if (baseUrl.isBlank()) {
             _uiState.update {
-                it.copy(authError = "请选择服务器或输入电脑的局域网地址")
+                it.copy(authError = RuntimeI18n.get("server.selectFirst"))
             }
             return
         }
@@ -164,7 +179,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 _uiState.update {
                     it.copy(
                         authUsersLoading = false,
-                        authError = error.message ?: "无法读取家庭成员",
+                        authError = error.message ?: RuntimeI18n.get("server.authUsersFailed"),
                     )
                 }
             }
@@ -174,7 +189,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun login(username: String, pin: String) {
         val baseUrl = _uiState.value.activeServerUrl
         if (baseUrl.isBlank()) {
-            _uiState.update { it.copy(authError = "请先选择服务器") }
+            _uiState.update { it.copy(authError = RuntimeI18n.get("server.selectFirst")) }
             return
         }
         viewModelScope.launch {
@@ -192,7 +207,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 _uiState.update {
                     it.copy(
                         loginBusy = false,
-                        authError = error.message ?: "登录失败",
+                        authError = error.message ?: RuntimeI18n.get("server.loginFailed"),
                     )
                 }
             }
@@ -213,7 +228,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun refreshTimeline() {
         val baseUrl = _uiState.value.activeServerUrl
         if (baseUrl.isBlank()) {
-            _uiState.update { it.copy(error = "请先选择一个服务器") }
+            _uiState.update { it.copy(error = RuntimeI18n.get("server.selectRequired")) }
             return
         }
         if (authStore.session.value == null) return
@@ -259,7 +274,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 _uiState.update {
                     it.copy(
                         foldersLoading = false,
-                        foldersError = error.message ?: "文件夹加载失败",
+                        foldersError = error.message ?: RuntimeI18n.get("server.folderLoadFailed"),
                     )
                 }
             }
@@ -298,7 +313,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 _uiState.update {
                     it.copy(
                         folderDetailLoading = false,
-                        error = error.message ?: "文件夹媒体加载失败",
+                        error = error.message ?: RuntimeI18n.get("server.folderMediaFailed"),
                     )
                 }
             }
@@ -319,7 +334,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     ) {
         val baseUrl = _uiState.value.activeServerUrl
         if (baseUrl.isBlank()) {
-            _uiState.update { it.copy(error = "请先选择服务器") }
+            _uiState.update { it.copy(error = RuntimeI18n.get("server.selectFirst")) }
             return
         }
         viewModelScope.launch {
@@ -334,7 +349,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     ),
                 )
                 _uiState.update {
-                    it.copy(message = "归档规则 $folderName 已创建")
+                    it.copy(
+                        message = RuntimeI18n.format(
+                            "server.ruleCreated",
+                            "folder" to folderName,
+                        ),
+                    )
                 }
                 if (applyImmediately) delay(900)
                 refreshFolders()
@@ -343,7 +363,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 throw cancelled
             } catch (error: Exception) {
                 _uiState.update {
-                    it.copy(error = error.message ?: "创建归档规则失败")
+                    it.copy(error = error.message ?: RuntimeI18n.get("server.ruleCreateFailed"))
                 }
             }
         }
@@ -353,7 +373,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (_uiState.value.busy) return
         val baseUrl = _uiState.value.activeServerUrl
         if (baseUrl.isBlank()) {
-            _uiState.update { it.copy(error = "请先选择一个服务器") }
+            _uiState.update { it.copy(error = RuntimeI18n.get("server.selectRequired")) }
             return
         }
         viewModelScope.launch {
@@ -361,7 +381,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 it.copy(
                     busy = true,
                     error = "",
-                    message = "正在扫描 MediaStore…",
+                    message = RuntimeI18n.get("server.scanning"),
                 )
             }
             try {
@@ -377,7 +397,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         hashesComputed = result.hashesComputed,
                         backedUpCount = result.backedUpHashes.size,
                         pendingUploadCount = pending.size,
-                        message = "扫描完成：${result.scanned} 项，已备份 ${result.backedUpHashes.size} 项",
+                        message = RuntimeI18n.format(
+                            "server.scanComplete",
+                            "scanned" to result.scanned,
+                            "backedUp" to result.backedUpHashes.size,
+                        ),
                     )
                 }
                 loadTimeline(baseUrl)
@@ -387,7 +411,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             } catch (error: Exception) {
                 _uiState.update {
                     it.copy(
-                        error = error.message ?: "扫描失败",
+                        error = error.message ?: RuntimeI18n.get("server.scanFailed"),
                     )
                 }
             } finally {
@@ -543,7 +567,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 throw cancelled
             } catch (error: Exception) {
                 _uiState.update {
-                    it.copy(timelineError = error.message ?: "无法加载后端时光轴")
+                    it.copy(timelineError = error.message ?: RuntimeI18n.get("server.timelineLoadFailed"))
                 }
                 emptyList()
             }
@@ -563,7 +587,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _uiState.update {
                 it.copy(
                     timelineLoading = false,
-                    timelineError = error.message ?: "时光轴加载失败",
+                    timelineError = error.message ?: RuntimeI18n.get("server.timelineFailed"),
                 )
             }
         }

@@ -7,6 +7,7 @@ import {
   RotateCcw,
 } from "lucide-vue-next";
 import { computed } from "vue";
+import { useI18n } from "vue-i18n";
 import type { AdminJob } from "../api/types";
 import { formatNumber } from "../utils/format";
 
@@ -14,6 +15,7 @@ const props = defineProps<{
   job: AdminJob | null;
   polling?: boolean;
 }>();
+const { t } = useI18n();
 
 const duplicates = computed(() => {
   const value = props.job?.result?.duplicates;
@@ -28,6 +30,15 @@ const errorPreview = computed(() => {
     return String(first.error);
   }
   return null;
+});
+const statusText = computed(() => {
+  const status = props.job?.status;
+  if (status === "queued") return t("job.queued");
+  if (status === "running") return t("job.running");
+  if (status === "completed") return t("job.completed");
+  if (status === "completed_with_errors") return t("job.partial");
+  if (status === "cancelled") return t("job.cancelled");
+  return t("job.failed");
 });
 </script>
 
@@ -55,19 +66,7 @@ const errorPreview = computed(() => {
         </div>
         <div>
           <p class="text-sm font-bold">
-            {{
-              job.status === "queued"
-                ? "任务已排队"
-                : job.status === "running"
-                  ? "正在后台处理"
-                  : job.status === "completed"
-                    ? "任务已完成"
-                    : job.status === "completed_with_errors"
-                      ? "已完成，但部分文件失败"
-                      : job.status === "cancelled"
-                        ? "任务已取消"
-                        : "任务失败"
-            }}
+            {{ statusText }}
           </p>
           <p class="mt-1 max-w-lg truncate text-[11px] text-black/38">
             {{ job.current_path ?? job.error_message ?? job.job_id }}
@@ -88,19 +87,19 @@ const errorPreview = computed(() => {
 
     <div class="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
       <div class="rounded-2xl bg-black/[0.035] p-3">
-        <p class="text-[9px] font-bold uppercase tracking-wide text-black/32">发现</p>
+        <p class="text-[9px] font-bold uppercase tracking-wide text-black/32">{{ t("job.found") }}</p>
         <p class="mt-1 text-lg font-bold">{{ formatNumber(job.total_items) }}</p>
       </div>
       <div class="rounded-2xl bg-moss-50 p-3">
-        <p class="text-[9px] font-bold uppercase tracking-wide text-moss-600/60">成功</p>
+        <p class="text-[9px] font-bold uppercase tracking-wide text-moss-600/60">{{ t("job.success") }}</p>
         <p class="mt-1 text-lg font-bold text-moss-700">{{ formatNumber(job.succeeded_items) }}</p>
       </div>
       <div class="rounded-2xl bg-[#edece5] p-3">
-        <p class="text-[9px] font-bold uppercase tracking-wide text-black/32">重复跳过</p>
+        <p class="text-[9px] font-bold uppercase tracking-wide text-black/32">{{ t("job.duplicates") }}</p>
         <p class="mt-1 text-lg font-bold">{{ formatNumber(duplicates) }}</p>
       </div>
       <div class="rounded-2xl bg-red-50/70 p-3">
-        <p class="text-[9px] font-bold uppercase tracking-wide text-red-500/60">失败</p>
+        <p class="text-[9px] font-bold uppercase tracking-wide text-red-500/60">{{ t("job.failedItems") }}</p>
         <p class="mt-1 text-lg font-bold text-red-600">{{ formatNumber(job.failed_items) }}</p>
       </div>
     </div>
@@ -110,7 +109,7 @@ const errorPreview = computed(() => {
     </p>
     <p v-if="!job.total_items && job.status === 'queued'" class="mt-3 flex items-center gap-2 text-[11px] text-black/35">
       <CircleDashed :size="13" />
-      等待后台扫描器接管任务…
+      {{ t("job.waitingScanner") }}
     </p>
   </section>
 </template>

@@ -4,6 +4,7 @@ import android.net.Uri
 import com.lanphotonas.app.network.BackendApi
 import com.lanphotonas.app.network.LanPhotoApiException
 import com.lanphotonas.app.network.UploadInitRequest
+import com.lanphotonas.app.i18n.RuntimeI18n
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
@@ -106,7 +107,7 @@ class ChunkedUploader(
         val totalChunksLong =
             (source.totalSize + chunkSize.toLong() - 1L) / chunkSize.toLong()
         require(totalChunksLong <= Int.MAX_VALUE) {
-            "文件需要的分片数量超出客户端限制"
+            RuntimeI18n.get("upload.chunkLimit")
         }
         val totalChunks = totalChunksLong.toInt()
         val progressMutex = Mutex()
@@ -125,7 +126,7 @@ class ChunkedUploader(
         )
 
         val initialized = retry(
-            operation = "初始化上传",
+            operation = RuntimeI18n.get("upload.initializing"),
             retryCount = INIT_RETRY_COUNT,
         ) {
             api.initializeUpload(
@@ -142,7 +143,7 @@ class ChunkedUploader(
 
         if (initialized.status == "instant_completed") {
             val mediaId = initialized.mediaId
-                ?: throw PermanentUploadException("秒传响应缺少 media_id")
+                ?: throw PermanentUploadException(RuntimeI18n.get("upload.instantMissingMedia"))
             reportProgress(
                 ChunkUploadProgress(
                     phase = ChunkUploadProgress.Phase.COMPLETED,
@@ -162,11 +163,11 @@ class ChunkedUploader(
 
         if (initialized.status !in setOf("created", "resuming")) {
             throw PermanentUploadException(
-                "未知上传初始化状态：${initialized.status}",
+                RuntimeI18n.format("upload.unknownInit", "status" to initialized.status),
             )
         }
         val taskId = initialized.taskId
-            ?: throw PermanentUploadException("上传任务缺少 task_id")
+            ?: throw PermanentUploadException(RuntimeI18n.get("upload.missingTask"))
         val alreadyUploaded = initialized.uploadedChunks
             .filter { it in 0 until totalChunks }
         val missingChunks = (0 until totalChunks).filterNot(alreadyUploaded::contains)
@@ -206,7 +207,10 @@ class ChunkedUploader(
                                 chunkIndex = chunkIndex,
                             )
                             retry(
-                                operation = "上传分片 $chunkIndex",
+                                operation = RuntimeI18n.format(
+                                    "upload.chunkOperation",
+                                    "index" to chunkIndex,
+                                ),
                                 retryCount = CHUNK_RETRY_COUNT,
                             ) {
                                 api.uploadChunk(
@@ -239,13 +243,13 @@ class ChunkedUploader(
             ),
         )
         val completed = retry(
-            operation = "合并并校验文件",
+            operation = RuntimeI18n.get("upload.mergeOperation"),
             retryCount = COMPLETE_RETRY_COUNT,
         ) {
             api.completeUpload(baseUrl, taskId)
         }
         if (!completed.fileHash.equals(source.fileHash, ignoreCase = true)) {
-            throw PermanentUploadException("服务端确认的 file_hash 与本地不一致")
+            throw PermanentUploadException(RuntimeI18n.get("upload.hashMismatch"))
         }
         reportProgress(
             ChunkUploadProgress(
@@ -287,20 +291,32 @@ class ChunkedUploader(
                         error is LanPhotoApiException &&
                             error.statusCode == 402 ->
                             throw LicenseRequiredUploadException(
-                                error.message ?: "服务端需要专业版授权",
+                                error.message ?: RuntimeI18n.get("upload.proRequired"),
                                 error.errorCode,
                                 error,
                             )
                         retryable -> throw RetryableUploadException(
-                            "$operation 网络重试耗尽：${error.message.orEmpty()}",
+                            RuntimeI18n.format(
+                                "upload.networkRetryExhausted",
+                                "operation" to operation,
+                                "error" to error.message.orEmpty(),
+                            ),
                             error,
                         )
                         error is LanPhotoApiException -> throw PermanentUploadException(
-                            error.message ?: "$operation 失败",
+                            error.message ?: RuntimeI18n.format(
+                                "upload.operationFailed",
+                                "operation" to operation,
+                                "error" to "",
+                            ),
                             error,
                         )
                         else -> throw PermanentUploadException(
-                            "$operation 失败：${error.message.orEmpty()}",
+                            RuntimeI18n.format(
+                                "upload.operationFailed",
+                                "operation" to operation,
+                                "error" to error.message.orEmpty(),
+                            ),
                             error,
                         )
                     }

@@ -9,6 +9,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.lanphotonas.app.data.BackedUpMediaEntity
 import com.lanphotonas.app.network.ServerLicenseStatus
+import com.lanphotonas.app.i18n.RuntimeI18n
 import com.lanphotonas.app.upload.UploadManagerActionResult
 import com.lanphotonas.app.upload.UploadTaskStatus
 import com.lanphotonas.app.upload.UploadTaskUi
@@ -207,12 +208,12 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
         if (_uiState.value.isUploadingRunning) {
             viewModelScope.launch {
                 uploadManager.pauseAll()
-                _uiState.update { it.copy(message = "备份已暂停") }
+                _uiState.update { it.copy(message = RuntimeI18n.get("backup.pauseMessage")) }
             }
             return
         }
         if (baseUrl.isBlank()) {
-            _uiState.update { it.copy(error = "请先选择服务器") }
+            _uiState.update { it.copy(error = RuntimeI18n.get("server.selectFirst")) }
             return
         }
         viewModelScope.launch {
@@ -233,7 +234,7 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
         if (baseUrl.isNotBlank()) activeBaseUrl = baseUrl
         if (_uiState.value.isUploadingRunning) return
         if (baseUrl.isBlank()) {
-            _uiState.update { it.copy(error = "请先选择服务器") }
+            _uiState.update { it.copy(error = RuntimeI18n.get("server.selectFirst")) }
             return
         }
         viewModelScope.launch {
@@ -247,7 +248,7 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
         if (baseUrl.isNotBlank()) activeBaseUrl = baseUrl
         if (_uiState.value.isUploadingRunning) return
         if (baseUrl.isBlank()) {
-            _uiState.update { it.copy(error = "请先选择服务器") }
+            _uiState.update { it.copy(error = RuntimeI18n.get("server.selectFirst")) }
             return
         }
         viewModelScope.launch {
@@ -261,7 +262,12 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             uploadManager.skipTask(task)
             _uiState.update {
-                it.copy(message = "已永久跳过 ${task.fileName}")
+                it.copy(
+                    message = RuntimeI18n.format(
+                        "backup.skipMessage",
+                        "name" to task.fileName,
+                    ),
+                )
             }
             refreshLocalCounters(force = true)
         }
@@ -270,7 +276,7 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
     fun requestDeleteTask(task: UploadTaskUi) {
         if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R) {
             _uiState.update {
-                it.copy(error = "系统级删除需要 Android 11 或更高版本")
+                it.copy(error = RuntimeI18n.get("backup.android11Delete"))
             }
             return
         }
@@ -282,7 +288,7 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
                 ).intentSender
             }.getOrElse { error ->
                 _uiState.update {
-                    it.copy(error = error.message ?: "无法创建删除请求")
+                    it.copy(error = error.message ?: RuntimeI18n.get("backup.deleteRequestFailed"))
                 }
                 return@launch
             }
@@ -330,7 +336,7 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
     fun requestReleaseSpace() {
         if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R) {
             _uiState.update {
-                it.copy(error = "系统级批量删除需要 Android 11 或更高版本")
+                it.copy(error = RuntimeI18n.get("backup.android11BulkDelete"))
             }
             return
         }
@@ -339,7 +345,7 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
                 currentReleaseCandidates()
             }
             if (candidates.isEmpty()) {
-                _uiState.update { it.copy(error = "没有可安全释放的已备份媒体") }
+                _uiState.update { it.copy(error = RuntimeI18n.get("backup.noReleaseMedia")) }
                 return@launch
             }
             val uris = candidates.map { Uri.parse(it.uri) }
@@ -347,7 +353,7 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
                 MediaStore.createDeleteRequest(resolver, uris).intentSender
             }.getOrElse { error ->
                 _uiState.update {
-                    it.copy(error = error.message ?: "无法创建系统删除请求")
+                    it.copy(error = error.message ?: RuntimeI18n.get("backup.deleteRequestBulkFailed"))
                 }
                 return@launch
             }
@@ -368,7 +374,12 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
                 if (deletedTask != null) {
                     uploadManager.removeDeletedTask(deletedTask)
                     _uiState.update {
-                        it.copy(message = "已从手机永久删除 ${deletedTask.fileName}")
+                        it.copy(
+                            message = RuntimeI18n.format(
+                                "backup.deletedMessage",
+                                "name" to deletedTask.fileName,
+                            ),
+                        )
                     }
                     pendingTaskDeletion = null
                     refreshLocalCounters(force = true)
@@ -387,11 +398,14 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
                 }
                 _uiState.update {
                     it.copy(
-                        message = "已释放 ${formatByteCount(_uiState.value.releaseBytes)} 手机空间",
+                        message = RuntimeI18n.format(
+                            "backup.releasedMessage",
+                            "size" to formatByteCount(_uiState.value.releaseBytes),
+                        ),
                     )
                 }
             } else {
-                _uiState.update { it.copy(message = "已取消释放空间") }
+                _uiState.update { it.copy(message = RuntimeI18n.get("backup.releaseCancelled")) }
             }
             pendingTaskDeletion = null
             pendingReleaseUris = emptyList()
@@ -402,14 +416,14 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
     private fun handleResult(result: UploadManagerActionResult) {
         when (result) {
             UploadManagerActionResult.STARTED ->
-                _uiState.update { it.copy(message = "备份任务已启动") }
+                _uiState.update { it.copy(message = RuntimeI18n.get("backup.started")) }
             UploadManagerActionResult.NOTHING_TO_DO ->
                 _uiState.update {
                     it.copy(
                         message = if (it.allComplete) {
-                            "本轮备份已全部完成"
+                            RuntimeI18n.get("backup.roundComplete")
                         } else {
-                            "没有待上传媒体"
+                            RuntimeI18n.get("backup.noUploads")
                         },
                     )
                 }

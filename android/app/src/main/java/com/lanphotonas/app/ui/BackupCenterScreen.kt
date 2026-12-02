@@ -52,6 +52,7 @@ import com.lanphotonas.app.BackupUiState
 import com.lanphotonas.app.UploadTaskProgress
 import com.lanphotonas.app.upload.UploadTaskStatus
 import com.lanphotonas.app.upload.UploadTaskUi
+import com.lanphotonas.app.i18n.LocalAppStrings
 import java.util.Locale
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -67,6 +68,7 @@ fun BackupCenterScreen(
     onReleaseSpace: () -> Unit,
     onDismissLicensePrompt: () -> Unit,
 ) {
+    val strings = LocalAppStrings.current
     val activeTasks by remember(state.tasks) {
         derivedStateOf {
             state.tasks.filter {
@@ -115,12 +117,12 @@ fun BackupCenterScreen(
         item(key = "header") {
             Column {
                 Text(
-                    "备份中心",
+                    strings["backup.title"],
                     style = MaterialTheme.typography.headlineLarge,
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    "三线程分片上传 · 断点恢复 · 唯一任务保护",
+                    strings["backup.subtitle"],
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -152,7 +154,7 @@ fun BackupCenterScreen(
 
         stickyHeader(key = "active-group") {
             GroupHeader(
-                title = "正在上传",
+                title = strings["backup.uploading"],
                 count = activeTasks.size,
                 color = MaterialTheme.colorScheme.primary,
             )
@@ -160,7 +162,7 @@ fun BackupCenterScreen(
         if (activeTasks.isEmpty()) {
             item(key = "active-empty") {
                 EmptyGroupRow(
-                    if (state.isPaused) "备份已暂停" else "当前没有正在传输的任务",
+                    if (state.isPaused) strings["backup.paused"] else strings["backup.noActive"],
                 )
             }
         } else {
@@ -182,14 +184,14 @@ fun BackupCenterScreen(
 
         stickyHeader(key = "waiting-group") {
             GroupHeader(
-                title = "等待与异常",
+                title = strings["backup.waiting"],
                 count = waitingTasks.size,
                 color = Color(0xFF9A6A2D),
             )
         }
         if (waitingTasks.isEmpty()) {
             item(key = "waiting-empty") {
-                EmptyGroupRow("没有等待或失败任务")
+                EmptyGroupRow(strings["backup.noWaiting"])
             }
         } else {
             items(
@@ -211,14 +213,14 @@ fun BackupCenterScreen(
 
         stickyHeader(key = "completed-group") {
             GroupHeader(
-                title = "本轮已完成",
+                title = strings["backup.completed"],
                 count = completedTasks.size,
                 color = Color(0xFF2E7D4F),
             )
         }
         if (completedTasks.isEmpty()) {
             item(key = "completed-empty") {
-                EmptyGroupRow("完成文件会显示在这里")
+                EmptyGroupRow(strings["backup.noCompleted"])
             }
         } else {
             items(
@@ -241,10 +243,10 @@ fun BackupCenterScreen(
     deleteCandidate?.let { task ->
         AlertDialog(
             onDismissRequest = { deleteCandidate = null },
-            title = { Text("永久删除媒体") },
+            title = { Text(strings["backup.deleteTitle"]) },
             text = {
                 Text(
-                    "确定要从手机中永久删除 [${task.fileName}] 吗？此操作不可恢复",
+                    strings.format("backup.deleteBody", "name" to task.fileName),
                 )
             },
             confirmButton = {
@@ -254,12 +256,12 @@ fun BackupCenterScreen(
                         onDeleteTask(task)
                     },
                 ) {
-                    Text("确定删除", color = MaterialTheme.colorScheme.error)
+                    Text(strings["backup.confirmDelete"], color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { deleteCandidate = null }) {
-                    Text("取消")
+                    Text(strings["common.cancel"])
                 }
             },
         )
@@ -268,18 +270,17 @@ fun BackupCenterScreen(
     state.licensePromptMessage?.let { message ->
         AlertDialog(
             onDismissRequest = onDismissLicensePrompt,
-            title = { Text("已暂停备份") },
+            title = { Text(strings["backup.licensePausedTitle"]) },
             text = {
                 Text(
                     message.ifBlank {
-                        "电脑服务端已达免费试用 100 张上限，" +
-                            "请在电脑端 Web 管理后台输入激活码解锁无限备份"
+                        strings["license.trialPrompt"]
                     },
                 )
             },
             confirmButton = {
                 TextButton(onClick = onDismissLicensePrompt) {
-                    Text("知道了")
+                    Text(strings["common.acknowledge"])
                 }
             },
         )
@@ -295,6 +296,7 @@ private fun BackupDashboard(
     onStartOrPause: () -> Unit,
     onRetryAll: () -> Unit,
 ) {
+    val strings = LocalAppStrings.current
     Card(
         shape = RoundedCornerShape(28.dp),
         colors = CardDefaults.cardColors(
@@ -308,7 +310,7 @@ private fun BackupDashboard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(
-                        if (state.allComplete) "全部完成" else "已上传",
+                        if (state.allComplete) strings["backup.allDone"] else strings["backup.uploaded"],
                         color = Color.White.copy(alpha = 0.58f),
                         style = MaterialTheme.typography.labelMedium,
                     )
@@ -361,12 +363,12 @@ private fun BackupDashboard(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 DashboardMetric(
-                    label = "实时速度",
+                    label = strings["backup.speed"],
                     value = formatSpeed(state.speedBytesPerSecond),
                 )
                 DashboardMetric(
-                    label = "预计剩余",
-                    value = formatEta(state),
+                    label = strings["backup.eta"],
+                    value = formatEta(state, strings),
                     alignEnd = true,
                 )
             }
@@ -375,7 +377,7 @@ private fun BackupDashboard(
                 if (state.totalBytes > 0L) {
                     "${formatBytes(state.uploadedBytes)} / ${formatBytes(state.totalBytes)}"
                 } else {
-                    "等待开始备份"
+                    strings["backup.waitingStart"]
                 },
                 color = Color.White.copy(alpha = 0.45f),
                 style = MaterialTheme.typography.labelSmall,
@@ -399,10 +401,10 @@ private fun BackupDashboard(
                     )
                     Text(
                         when {
-                            state.isUploadingRunning -> "暂停"
-                            state.allComplete -> "开始新一轮"
-                            state.tasks.isNotEmpty() -> "继续"
-                            else -> "开始备份"
+                            state.isUploadingRunning -> strings["backup.pause"]
+                            state.allComplete -> strings["backup.newRound"]
+                            state.tasks.isNotEmpty() -> strings["backup.resume"]
+                            else -> strings["backup.start"]
                         },
                     )
                 }
@@ -415,7 +417,7 @@ private fun BackupDashboard(
                     ),
                 ) {
                     Icon(Icons.Rounded.Refresh, contentDescription = null)
-                    Text("重试")
+                    Text(strings["common.retry"])
                 }
             }
         }
@@ -497,6 +499,7 @@ private fun BackupTaskCard(
     onSkip: () -> Unit,
     onDelete: () -> Unit,
 ) {
+    val strings = LocalAppStrings.current
     val progressPercent = progress?.progressPercent ?: 0
     val uploadedBytes = progress?.uploadedBytes ?: 0L
     val uploadedChunks = progress?.uploadedChunks ?: 0
@@ -542,7 +545,7 @@ private fun BackupTaskCard(
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
-                        statusLabel(task.status),
+                        statusLabel(task.status, strings),
                         style = MaterialTheme.typography.labelSmall,
                         color = statusColor,
                     )
@@ -571,7 +574,11 @@ private fun BackupTaskCard(
                 Text(
                     "${formatBytes(uploadedBytes)} / ${formatBytes(task.totalBytes)}" +
                         if (task.totalChunks > 0) {
-                            " · $uploadedChunks/${task.totalChunks} 分片"
+                            " · " + strings.format(
+                                "backup.chunks",
+                                "uploaded" to uploadedChunks,
+                                "total" to task.totalChunks,
+                            )
                         } else {
                             ""
                         },
@@ -591,14 +598,14 @@ private fun BackupTaskCard(
                                     contentDescription = null,
                                     modifier = Modifier.size(15.dp),
                                 )
-                                Text("重试")
+                                Text(strings["common.retry"])
                             }
                         }
                         TextButton(onClick = onSkip) {
-                            Text("跳过")
+                            Text(strings["common.skip"])
                         }
                         TextButton(onClick = onDelete) {
-                            Text("删除", color = MaterialTheme.colorScheme.error)
+                            Text(strings["common.delete"], color = MaterialTheme.colorScheme.error)
                         }
                     }
                 }
@@ -621,6 +628,7 @@ private fun ReleaseSpaceCard(
     state: BackupUiState,
     onReleaseSpace: () -> Unit,
 ) {
+    val strings = LocalAppStrings.current
     Card(
         colors = CardDefaults.cardColors(
             containerColor = Color(0xFFE7F1E9),
@@ -639,12 +647,12 @@ private fun ReleaseSpaceCard(
             )
             Column(Modifier.weight(1f)) {
                 Text(
-                    "可安全释放 ${formatBytes(state.releaseBytes)}",
+                    strings.format("backup.releaseSpace", "size" to formatBytes(state.releaseBytes)),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    "${state.releaseCount} 个文件已确认备份",
+                    strings.format("backup.releaseFiles", "count" to state.releaseCount),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -653,19 +661,22 @@ private fun ReleaseSpaceCard(
                 onClick = onReleaseSpace,
                 enabled = state.releaseCount > 0,
             ) {
-                Text("释放空间")
+                Text(strings["backup.releaseAction"])
             }
         }
     }
 }
 
-private fun statusLabel(status: UploadTaskStatus): String = when (status) {
-    UploadTaskStatus.PENDING -> "等待上传"
-    UploadTaskStatus.UPLOADING -> "正在上传"
-    UploadTaskStatus.MERGING -> "服务端合并校验"
-    UploadTaskStatus.FAILED -> "上传失败"
-    UploadTaskStatus.COMPLETED -> "已完成"
-    UploadTaskStatus.PAUSED -> "已暂停"
+private fun statusLabel(
+    status: UploadTaskStatus,
+    strings: com.lanphotonas.app.i18n.AppStrings,
+): String = when (status) {
+    UploadTaskStatus.PENDING -> strings["backup.statusPending"]
+    UploadTaskStatus.UPLOADING -> strings["backup.statusUploading"]
+    UploadTaskStatus.MERGING -> strings["backup.statusMerging"]
+    UploadTaskStatus.FAILED -> strings["backup.statusFailed"]
+    UploadTaskStatus.COMPLETED -> strings["backup.statusCompleted"]
+    UploadTaskStatus.PAUSED -> strings["backup.statusPaused"]
 }
 
 private fun formatSpeed(bytesPerSecond: Double): String {
@@ -677,17 +688,28 @@ private fun formatSpeed(bytesPerSecond: Double): String {
     )
 }
 
-private fun formatEta(state: BackupUiState): String {
-    if (state.allComplete) return "已完成"
-    val seconds = state.etaSeconds ?: return "计算中..."
-    if (seconds <= 0) return "即将完成"
+private fun formatEta(
+    state: BackupUiState,
+    strings: com.lanphotonas.app.i18n.AppStrings,
+): String {
+    if (state.allComplete) return strings["backup.statusCompleted"]
+    val seconds = state.etaSeconds ?: return strings["backup.calculating"]
+    if (seconds <= 0) return strings["backup.almostDone"]
     val hours = seconds / 3600
     val minutes = (seconds % 3600) / 60
     val remainingSeconds = seconds % 60
     return when {
-        hours > 0 -> "约 $hours 小时 $minutes 分"
-        minutes > 0 -> "约 $minutes 分 $remainingSeconds 秒"
-        else -> "约 $remainingSeconds 秒"
+        hours > 0 -> strings.format(
+            "backup.etaHours",
+            "hours" to hours,
+            "minutes" to minutes,
+        )
+        minutes > 0 -> strings.format(
+            "backup.etaMinutes",
+            "minutes" to minutes,
+            "seconds" to remainingSeconds,
+        )
+        else -> strings.format("backup.etaSeconds", "seconds" to remainingSeconds)
     }
 }
 

@@ -1,7 +1,7 @@
 {
   "name": "lanphotonas-landing-page",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.3.2",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -14,7 +14,8 @@
     "@fontsource-variable/manrope": "^5.3.0",
     "lucide-vue-next": "^0.468.0",
     "qrcode.vue": "^3.11.1",
-    "vue": "^3.5.13"
+    "vue": "^3.5.13",
+    "vue-i18n": "^11.4.24"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261129.1",

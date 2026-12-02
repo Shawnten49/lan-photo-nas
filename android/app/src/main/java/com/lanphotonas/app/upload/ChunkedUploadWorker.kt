@@ -30,6 +30,7 @@ import com.lanphotonas.app.data.LocalMediaEntity
 import com.lanphotonas.app.data.MEDIA_TYPE_IMAGE
 import com.lanphotonas.app.data.MEDIA_TYPE_VIDEO
 import com.lanphotonas.app.network.LanPhotoApiException
+import com.lanphotonas.app.i18n.RuntimeI18n
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 
@@ -47,18 +48,18 @@ class ChunkedUploadWorker(
 
     override suspend fun doWork(): Result {
         val source = inputData.toUploadSource() ?: return Result.failure(
-            workDataOf(KEY_ERROR to "上传任务缺少必要参数"),
+            workDataOf(KEY_ERROR to RuntimeI18n.get("upload.missingParams")),
         )
         val baseUrl = inputData.getString(KEY_BASE_URL)
             ?.takeIf { it.isNotBlank() }
             ?: return Result.failure(
-                workDataOf(KEY_ERROR to "上传任务缺少服务器地址"),
+                workDataOf(KEY_ERROR to RuntimeI18n.get("upload.missingServer")),
             )
         val accountId = inputData.getLong(KEY_ACCOUNT_ID, -1L)
         val currentAccountId = container.authStore.session.value?.user?.id ?: -1L
         if (accountId <= 0L || accountId != currentAccountId) {
             return Result.failure(
-                workDataOf(KEY_ERROR to "上传任务所属账号已切换，已安全取消"),
+                workDataOf(KEY_ERROR to RuntimeI18n.get("upload.accountChanged")),
             )
         }
 
@@ -210,7 +211,7 @@ class ChunkedUploadWorker(
             .setContentTitle(
                 applicationContext.getString(R.string.upload_notification_title),
             )
-            .setContentText(fileName.ifBlank { "正在准备分片上传" })
+            .setContentText(fileName.ifBlank { RuntimeI18n.get("upload.preparingChunks") })
             .setContentIntent(openApp)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -270,8 +271,8 @@ class ChunkedUploadWorker(
         const val KEY_ERROR_CODE = "error_code"
         const val KEY_LICENSE_REQUIRED = "license_required"
         const val KEY_ACCOUNT_ID = "account_id"
-        const val LICENSE_REQUIRED_MESSAGE =
-            "电脑服务端已达免费试用 100 张上限，请在电脑端 Web 管理后台输入激活码解锁无限备份"
+        val LICENSE_REQUIRED_MESSAGE: String
+            get() = RuntimeI18n.get("license.trialPrompt")
 
         private const val CHANNEL_ID = "lanphoto_uploads"
         private const val NOTIFICATION_ID = 4102

@@ -2,6 +2,7 @@ package com.lanphotonas.app.network
 
 import android.content.Context
 import com.lanphotonas.app.NsdDiscoveryHelper
+import com.lanphotonas.app.i18n.RuntimeI18n
 import java.io.Closeable
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
@@ -91,9 +92,9 @@ class ConnectionManager(
 
     private val _state = MutableStateFlow<ConnectionState>(
         initialEndpoint?.let {
-            ConnectionState.Reconnecting(it, 0, "正在验证缓存地址")
+            ConnectionState.Reconnecting(it, 0, RuntimeI18n.get("connection.verifyingCache"))
         }
-            ?: ConnectionState.Disconnected(null, "等待局域网服务发现"),
+            ?: ConnectionState.Disconnected(null, RuntimeI18n.get("connection.waiting")),
     )
     val state: StateFlow<ConnectionState> = _state.asStateFlow()
 
@@ -130,7 +131,7 @@ class ConnectionManager(
                 _state.value = ConnectionState.Reconnecting(
                     cached,
                     0,
-                    "缓存地址失效，正在自动扫描",
+                    RuntimeI18n.get("connection.cacheInvalid"),
                 )
                 startDiscovery()
             }
@@ -162,14 +163,16 @@ class ConnectionManager(
         _state.value = ConnectionState.Reconnecting(
             manual,
             0,
-            "正在验证手动服务器",
+            RuntimeI18n.get("connection.verifyingManual"),
         )
         if (!ping(manual)) {
             _state.value = ConnectionState.Disconnected(
                 manual,
-                "无法连接 ${manual.baseUrl}",
+                RuntimeI18n.format("connection.cannotConnect", "url" to manual.baseUrl),
             )
-            throw IOException("无法连接 ${manual.baseUrl}")
+            throw IOException(
+                RuntimeI18n.format("connection.cannotConnect", "url" to manual.baseUrl)
+            )
         }
         setEndpoint(manual, persist = true)
         markConnected()
@@ -187,7 +190,7 @@ class ConnectionManager(
             _state.value = ConnectionState.Reconnecting(
                 current,
                 synchronized(failuresLock) { consecutiveFailures },
-                "正在重连缓存地址",
+                RuntimeI18n.get("connection.reconnectingCache"),
             )
             if (ping(current)) {
                 markConnected()
@@ -227,7 +230,7 @@ class ConnectionManager(
             _state.value = ConnectionState.Reconnecting(
                 current,
                 failures,
-                "连接中断，正在直连缓存地址",
+                RuntimeI18n.get("connection.interrupted"),
             )
             if (ping(current)) {
                 markConnected()
@@ -242,7 +245,10 @@ class ConnectionManager(
         _state.value = ConnectionState.Reconnecting(
             discovered,
             0,
-            "已发现 ${discovered.deviceName.ifBlank { "电脑服务端" }}，正在验证连接",
+            RuntimeI18n.format(
+                "connection.found",
+                "name" to discovered.deviceName,
+            ),
         )
         if (ping(discovered)) {
             markConnected()
@@ -251,7 +257,7 @@ class ConnectionManager(
             _state.value = ConnectionState.Reconnecting(
                 discovered,
                 synchronized(failuresLock) { consecutiveFailures },
-                "已保存新地址，等待服务器响应",
+                RuntimeI18n.get("connection.newAddressSaved"),
             )
         }
     }
@@ -263,7 +269,7 @@ class ConnectionManager(
         _state.value = ConnectionState.Reconnecting(
             _endpoint.value,
             synchronized(failuresLock) { consecutiveFailures },
-            "正在重新发现局域网服务",
+            RuntimeI18n.get("connection.rediscovering"),
         )
         scope.launch {
             delay(DISCOVERY_STATE_HOLD_MS)

@@ -1,0 +1,8 @@
+"CFBundleDisplayName" = "LanPhotoNAS";
+"CFBundleName" = "LanPhotoNAS";
+"NSLocalNetworkUsageDescription" = "LanPhotoNAS needs local network access so phones can connect to the computer server and transfer photos.";
+"NSPhotoLibraryUsageDescription" = "LanPhotoNAS needs photo library access to index media and generate thumbnails.";
+"NSDocumentsFolderUsageDescription" = "LanPhotoNAS needs Documents folder access to read or organize a legacy library you select.";
+"NSDownloadsFolderUsageDescription" = "LanPhotoNAS needs Downloads folder access to read a legacy library you select.";
+"NSDesktopFolderUsageDescription" = "LanPhotoNAS needs Desktop folder access to read a legacy library you select.";
+"NSRemovableVolumesUsageDescription" = "LanPhotoNAS needs removable volume access to archive photos and videos.";

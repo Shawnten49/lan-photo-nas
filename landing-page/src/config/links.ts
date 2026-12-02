@@ -15,9 +15,3 @@ export const SUPPORT_CONTACT = {
   wechat: "Shuffle_s",
   email: "1633538293@qq.com",
 } as const;
-
-export const SYSTEM_REQUIREMENTS = {
-  macOS: "支持 macOS 12.0+（Apple Silicon & Intel）",
-  Windows: "支持 Windows 10 / 11（64 位）",
-  Android: "支持 Android 10.0+（安装包仅 9.1MB）",
-} as const;

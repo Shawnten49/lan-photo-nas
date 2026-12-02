@@ -3,6 +3,7 @@ package com.lanphotonas.app
 import android.Manifest
 import android.app.Activity
 import android.content.IntentSender
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.os.StrictMode
@@ -21,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material3.Icon
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -32,12 +34,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -54,10 +58,14 @@ import com.lanphotonas.app.ui.ServerConfigScreen
 import com.lanphotonas.app.ui.TimelineScreen
 import com.lanphotonas.app.ui.UnifiedMedia
 import com.lanphotonas.app.upload.UploadTaskUi
+import com.lanphotonas.app.i18n.AppLanguage
+import com.lanphotonas.app.i18n.LocalAppStrings
+import androidx.core.content.ContextCompat
 
 class MainActivity : ComponentActivity() {
     private val viewModel: MainViewModel by viewModels()
     private val backupViewModel: BackupViewModel by viewModels()
+    private var showPermissionRationale by mutableStateOf(false)
 
     private val scanPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
@@ -74,11 +82,34 @@ class MainActivity : ComponentActivity() {
         enableStrictModeForDebug()
         super.onCreate(savedInstanceState)
         setContent {
+            if (showPermissionRationale) {
+                AlertDialog(
+                    onDismissRequest = { showPermissionRationale = false },
+                    title = { Text(stringResource(R.string.app_name)) },
+                    text = { Text(stringResource(R.string.media_permission_rationale)) },
+                    confirmButton = {
+                        TextButton(
+                            onClick = {
+                                showPermissionRationale = false
+                                launchScanPermissions()
+                            },
+                        ) {
+                            Text(stringResource(R.string.permission_continue))
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showPermissionRationale = false }) {
+                            Text(stringResource(R.string.permission_not_now))
+                        }
+                    },
+                )
+            }
             MaterialTheme {
                 Surface {
                     val state by viewModel.uiState.collectAsStateWithLifecycle()
                     val backupState by backupViewModel.uiState.collectAsStateWithLifecycle()
                     val session by viewModel.authSession.collectAsStateWithLifecycle()
+                    val language by viewModel.language.collectAsStateWithLifecycle()
                     var serverConfigMode by remember {
                         mutableStateOf<ServerConfigMode?>(null)
                     }
@@ -87,27 +118,34 @@ class MainActivity : ComponentActivity() {
                     }
                     val activeSession = session
                     val configMode = serverConfigMode
-                    if (configMode != null) {
-                        ServerConfigScreen(
-                            state = state,
-                            initialMode = configMode,
-                            onBack = { serverConfigMode = null },
-                            onConnect = viewModel::connectServer,
-                            onConnected = { serverConfigMode = null },
-                            onRefreshLicense = viewModel::refreshLicenseStatus,
-                        )
-                    } else if (activeSession == null) {
-                        LoginScreen(
-                            state = state,
-                            onReloadUsers = viewModel::loadAuthUsers,
-                            onLogin = viewModel::login,
-                            onOpenServerConfig = { serverConfigMode = it },
-                        )
-                    } else {
-                        AppContent(
+                    CompositionLocalProvider(
+                        LocalAppStrings provides viewModel.stringsFor(language),
+                    ) {
+                        if (configMode != null) {
+                            ServerConfigScreen(
+                                state = state,
+                                initialMode = configMode,
+                                language = language,
+                                onLanguageChange = viewModel::setLanguage,
+                                onBack = { serverConfigMode = null },
+                                onConnect = viewModel::connectServer,
+                                onConnected = { serverConfigMode = null },
+                                onRefreshLicense = viewModel::refreshLicenseStatus,
+                            )
+                        } else if (activeSession == null) {
+                            LoginScreen(
+                                state = state,
+                                onReloadUsers = viewModel::loadAuthUsers,
+                                onLogin = viewModel::login,
+                                onOpenServerConfig = { serverConfigMode = it },
+                            )
+                        } else {
+                            AppContent(
                             state = state,
                             backupState = backupState,
                             currentUser = activeSession.user,
+                            language = language,
+                            onLanguageChange = viewModel::setLanguage,
                             onOpenServerConfig = { serverConfigMode = it },
                             onSwitchAccount = {
                                 backupViewModel.resetForAccountSwitch()
@@ -150,7 +188,8 @@ class MainActivity : ComponentActivity() {
                                     IntentSenderRequest.Builder(intentSender).build(),
                                 )
                             },
-                        )
+                            )
+                        }
                     }
                 }
             }
@@ -158,7 +197,18 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun requestScanPermissions() {
-        val permissions = (
+        val missing = requiredScanPermissions().filter {
+            ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
+        }
+        if (missing.isNotEmpty()) {
+            showPermissionRationale = true
+        } else {
+            launchScanPermissions()
+        }
+    }
+
+    private fun requiredScanPermissions(): List<String> =
+        (
             MediaPermissions.requiredPermissions(true, true) +
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     listOf(Manifest.permission.POST_NOTIFICATIONS)
@@ -166,7 +216,9 @@ class MainActivity : ComponentActivity() {
                     emptyList()
                 }
             ).distinct()
-        scanPermissionLauncher.launch(permissions.toTypedArray())
+
+    private fun launchScanPermissions() {
+        scanPermissionLauncher.launch(requiredScanPermissions().toTypedArray())
     }
 
     private fun enableStrictModeForDebug() {
@@ -201,6 +253,8 @@ private fun AppContent(
     state: MainUiState,
     backupState: BackupUiState,
     currentUser: AuthUser,
+    language: AppLanguage,
+    onLanguageChange: (AppLanguage) -> Unit,
     onOpenServerConfig: (ServerConfigMode) -> Unit,
     onSwitchAccount: () -> Unit,
     onRefreshTimeline: () -> Unit,
@@ -294,10 +348,10 @@ private fun AppContent(
                     TextButton(
                         onClick = { onOpenServerConfig(ServerConfigMode.HOME) },
                     ) {
-                        Text("服务器连接")
+                        Text(LocalAppStrings.current["nav.serverConnection"])
                     }
                     TextButton(onClick = onSwitchAccount) {
-                        Text("切换账号")
+                        Text(LocalAppStrings.current["nav.switchAccount"])
                     }
                 }
             }
@@ -313,7 +367,7 @@ private fun AppContent(
                             contentDescription = null,
                         )
                     },
-                    label = { Text("时光轴") },
+                    label = { Text(LocalAppStrings.current["nav.timeline"]) },
                 )
                 NavigationBarItem(
                     selected = page == AppPage.BACKUP,
@@ -324,7 +378,7 @@ private fun AppContent(
                             contentDescription = null,
                         )
                     },
-                    label = { Text("备份中心") },
+                    label = { Text(LocalAppStrings.current["nav.backup"]) },
                 )
             }
         },
@@ -402,7 +456,7 @@ private fun GalleryModeSwitcher(
         FilterChip(
             selected = active == GalleryMode.TIMELINE,
             onClick = { onSelect(GalleryMode.TIMELINE) },
-            label = { Text("时光轴") },
+        label = { Text(LocalAppStrings.current["nav.timeline"]) },
             modifier = Modifier
                 .weight(1f)
                 .padding(end = 4.dp),
@@ -410,7 +464,7 @@ private fun GalleryModeSwitcher(
         FilterChip(
             selected = active == GalleryMode.FOLDERS,
             onClick = { onSelect(GalleryMode.FOLDERS) },
-            label = { Text("文件夹") },
+        label = { Text(LocalAppStrings.current["nav.folders"]) },
             modifier = Modifier
                 .weight(1f)
                 .padding(start = 4.dp),

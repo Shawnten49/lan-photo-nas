@@ -31,15 +31,15 @@ import {
             <span class="grid size-5 place-items-center rounded-full bg-brand-100">
               <Sparkles :size="11" />
             </span>
-            核心能力
+            {{ $t("features.eyebrow") }}
           </p>
           <h2 class="section-title max-w-3xl">
-            <span class="block">一座真正属于你的相册中心，</span>
-            <span class="block text-brand-600">安静地在家里运转</span>
+            <span class="block">{{ $t("features.title1") }}</span>
+            <span class="block text-brand-600">{{ $t("features.title2") }}</span>
           </h2>
         </div>
         <p class="section-copy max-w-xl lg:justify-self-end">
-          从手机备份、原图归档到断点续传，每个细节都围绕一个目标设计：<strong class="font-bold text-ink">数据始终在你的掌控中。</strong>
+          {{ $t("features.description") }}<strong class="font-bold text-ink">{{ $t("features.descriptionStrong") }}</strong>
         </p>
       </div>
 
@@ -53,12 +53,12 @@ import {
                 <Layers3 :size="21" />
               </span>
               <span class="rounded-full border border-emerald-400/20 bg-emerald-400/10 px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-[0.14em] text-emerald-300">
-                Atomic migration
+                {{ $t("features.atomicBadge") }}
               </span>
             </div>
-            <h3 class="mt-7 text-2xl font-extrabold tracking-[-0.035em]">三级冷热存储流转</h3>
+            <h3 class="mt-7 text-2xl font-extrabold tracking-[-0.035em]">{{ $t("features.atomicTitle") }}</h3>
             <p class="mt-3 max-w-lg text-sm leading-6 text-slate-400">
-              从电脑迁移到移动硬盘，严格执行「复制 → SHA256 校验 → 切换路径 → 删除原件」，每一步都有据可查。
+              {{ $t("features.atomicBody") }}
             </p>
 
             <div class="mt-auto pt-8">
@@ -66,22 +66,22 @@ import {
                 <div class="grid grid-cols-[1fr_20px_1fr_20px_1fr_20px_1fr] items-center gap-1">
                   <div class="rounded-xl bg-white px-2 py-2.5 text-center text-ink">
                     <Copy :size="13" class="mx-auto mb-1.5 text-brand-600" />
-                    <p class="text-[9px] font-extrabold">复制</p>
+                    <p class="text-[9px] font-extrabold">{{ $t("features.copy") }}</p>
                   </div>
                   <ArrowRight :size="11" class="mx-auto text-indigo-300" />
                   <div class="rounded-xl bg-white px-2 py-2.5 text-center text-ink">
                     <ShieldCheck :size="13" class="mx-auto mb-1.5 text-brand-600" />
-                    <p class="text-[9px] font-extrabold">校验</p>
+                    <p class="text-[9px] font-extrabold">{{ $t("features.verify") }}</p>
                   </div>
                   <ArrowRight :size="11" class="mx-auto text-indigo-300" />
                   <div class="rounded-xl bg-white px-2 py-2.5 text-center text-ink">
                     <HardDrive :size="13" class="mx-auto mb-1.5 text-brand-600" />
-                    <p class="text-[9px] font-extrabold">切换</p>
+                    <p class="text-[9px] font-extrabold">{{ $t("features.switch") }}</p>
                   </div>
                   <ArrowRight :size="11" class="mx-auto text-indigo-300" />
                   <div class="rounded-xl border border-white/10 bg-white/10 px-2 py-2.5 text-center">
                     <Trash2 :size="13" class="mx-auto mb-1.5 text-indigo-200" />
-                    <p class="text-[9px] font-extrabold text-white">清理</p>
+                    <p class="text-[9px] font-extrabold text-white">{{ $t("features.cleanup") }}</p>
                   </div>
                 </div>
                 <div class="mt-2 flex items-center justify-between gap-3 rounded-lg bg-black/20 px-2.5 py-1.5">
@@ -102,9 +102,9 @@ import {
             <span class="grid size-11 place-items-center rounded-2xl bg-brand-600 text-white shadow-blue">
               <CloudOff :size="21" />
             </span>
-            <h3 class="mt-7 max-w-sm text-2xl font-extrabold tracking-[-0.035em] text-ink">拔掉移动硬盘，<br />也能秒开看图</h3>
+            <h3 class="mt-7 max-w-sm text-2xl font-extrabold tracking-[-0.035em] text-ink">{{ $t("features.offlineTitle1") }}<br />{{ $t("features.offlineTitle2") }}</h3>
             <p class="mt-3 max-w-sm text-sm leading-6 text-slate-600">
-              元数据与 WebP 缩略图始终留在电脑。冷备盘离线，历史相册依然完整可浏览。
+              {{ $t("features.offlineBody") }}
             </p>
           </div>
 
@@ -117,7 +117,7 @@ import {
             </div>
             <div class="absolute bottom-0 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-emerald-100 bg-white px-3 py-1.5 text-[9px] font-extrabold text-emerald-700 shadow-sm">
               <span class="size-1.5 rounded-full bg-emerald-500" />
-              硬盘离线 · 浏览正常
+              {{ $t("features.diskOfflineBadge") }}
             </div>
           </div>
         </article>
@@ -127,10 +127,10 @@ import {
             <span class="grid size-10 place-items-center rounded-xl bg-indigo-50 text-brand-600">
               <CalendarDays :size="19" />
             </span>
-            <span class="text-[9px] font-extrabold uppercase tracking-[0.15em] text-slate-400">Event intelligent</span>
+            <span class="text-[9px] font-extrabold uppercase tracking-[0.15em] text-slate-400">{{ $t("features.eventBadge") }}</span>
           </div>
-          <h3 class="mt-6 text-lg font-extrabold tracking-[-0.025em] text-ink">智能事件归档</h3>
-          <p class="mt-2 text-sm leading-6 text-slate-500">按日期自动识别事件，照片不再散落在混乱的月份文件夹里。</p>
+          <h3 class="mt-6 text-lg font-extrabold tracking-[-0.025em] text-ink">{{ $t("features.eventTitle") }}</h3>
+          <p class="mt-2 text-sm leading-6 text-slate-500">{{ $t("features.eventBody") }}</p>
 
           <div class="relative mt-6 space-y-2">
             <div class="flex items-center gap-3 rounded-xl border border-brand-100 bg-brand-50/80 px-3 py-2.5">
@@ -138,8 +138,8 @@ import {
                 <Archive :size="14" />
               </span>
               <div class="min-w-0">
-                <p class="truncate text-[11px] font-extrabold text-ink">20261120-北京旅游</p>
-                <p class="text-[9px] text-slate-400">24 张照片 · 1 段视频</p>
+                <p class="truncate text-[11px] font-extrabold text-ink">{{ $t("features.eventFolder") }}</p>
+                <p class="text-[9px] text-slate-400">{{ $t("features.eventMeta") }}</p>
               </div>
             </div>
             <div class="flex items-center gap-3 rounded-xl border border-slate-100 px-3 py-2.5">
@@ -147,8 +147,8 @@ import {
                 <CalendarDays :size="14" />
               </span>
               <div class="min-w-0">
-                <p class="truncate text-[11px] font-bold text-slate-600">202611-日常记录</p>
-                <p class="text-[9px] text-slate-400">其余照片自动按月归类</p>
+                <p class="truncate text-[11px] font-bold text-slate-600">{{ $t("features.monthFolder") }}</p>
+                <p class="text-[9px] text-slate-400">{{ $t("features.monthMeta") }}</p>
               </div>
             </div>
           </div>
@@ -161,11 +161,11 @@ import {
             </span>
             <span class="flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-1 text-[9px] font-bold text-emerald-700">
               <Wifi :size="9" />
-              4 线程
+              {{ $t("features.threads") }}
             </span>
           </div>
-          <h3 class="mt-6 text-lg font-extrabold tracking-[-0.025em] text-ink">多线程分片断点续传</h3>
-          <p class="mt-2 text-sm leading-6 text-slate-500">4MB 分片并发上传，中断也能接着来。4K 视频同样轻松处理。</p>
+          <h3 class="mt-6 text-lg font-extrabold tracking-[-0.025em] text-ink">{{ $t("features.uploadTitle") }}</h3>
+          <p class="mt-2 text-sm leading-6 text-slate-500">{{ $t("features.uploadBody") }}</p>
 
           <div class="mt-6 rounded-2xl bg-slate-50 p-3">
             <div class="mb-3 flex items-center justify-between">
@@ -177,7 +177,7 @@ import {
             </div>
             <div class="mt-3 flex items-center justify-between text-[9px] font-semibold text-slate-400">
               <span>3.2 GB / 3.8 GB</span>
-              <span>SHA256 秒传防重</span>
+              <span>{{ $t("features.dedupe") }}</span>
             </div>
           </div>
         </article>
@@ -189,32 +189,32 @@ import {
             </span>
             <span class="flex items-center gap-1 text-[9px] font-bold text-slate-400">
               <LockKeyhole :size="9" />
-              系统级授权
+              {{ $t("features.permission") }}
             </span>
           </div>
-          <h3 class="mt-6 text-lg font-extrabold tracking-[-0.025em] text-ink">一键释放手机空间</h3>
-          <p class="mt-2 text-sm leading-6 text-slate-500">只清理已由服务端确认入库的本地文件，并调用 Android 原生删除授权。</p>
+          <h3 class="mt-6 text-lg font-extrabold tracking-[-0.025em] text-ink">{{ $t("features.releaseTitle") }}</h3>
+          <p class="mt-2 text-sm leading-6 text-slate-500">{{ $t("features.releaseBody") }}</p>
 
           <div class="mt-6 flex items-center gap-5 rounded-2xl border border-white bg-white/80 p-4 shadow-sm">
             <div class="relative grid size-[76px] shrink-0 place-items-center rounded-full" style="background: conic-gradient(#4f46e5 0 73%, #e8eaf2 73% 100%)">
               <div class="grid size-[58px] place-items-center rounded-full bg-white text-center">
                 <div>
                   <p class="text-lg font-extrabold leading-none tracking-[-0.05em] text-ink">73%</p>
-                  <p class="mt-1 text-[7px] font-bold text-slate-400">可安全释放</p>
+                  <p class="mt-1 text-[7px] font-bold text-slate-400">{{ $t("features.safeRelease") }}</p>
                 </div>
               </div>
             </div>
             <div class="min-w-0 flex-1 space-y-2">
               <div class="flex justify-between text-[9px] font-semibold">
-                <span class="text-slate-500">已备份到 NAS</span>
-                <span class="font-extrabold text-brand-600">2,134 项</span>
+                <span class="text-slate-500">{{ $t("features.backedUp") }}</span>
+                <span class="font-extrabold text-brand-600">{{ $t("features.itemsCount") }}</span>
               </div>
               <div class="h-1.5 overflow-hidden rounded-full bg-slate-100">
                 <div class="h-full w-[73%] rounded-full bg-brand-500" />
               </div>
               <div class="flex justify-between text-[8px] text-slate-400">
-                <span>预计释放 18.6 GB</span>
-                <span>操作可确认</span>
+                <span>{{ $t("features.expectedRelease") }}</span>
+                <span>{{ $t("features.confirmable") }}</span>
               </div>
             </div>
           </div>
@@ -227,16 +227,16 @@ import {
                 <span class="grid size-10 place-items-center rounded-xl bg-brand-600 text-white shadow-blue">
                   <ScanLine :size="19" />
                 </span>
-                <span class="text-[10px] font-extrabold uppercase tracking-[0.16em] text-brand-600">Zero config connection</span>
+                <span class="text-[10px] font-extrabold uppercase tracking-[0.16em] text-brand-600">{{ $t("features.connectionBadge") }}</span>
               </div>
-              <h3 class="mt-5 text-xl font-extrabold tracking-[-0.03em] text-ink sm:text-2xl">零配置发现与扫码秒连</h3>
+              <h3 class="mt-5 text-xl font-extrabold tracking-[-0.03em] text-ink sm:text-2xl">{{ $t("features.connectionTitle") }}</h3>
               <p class="mt-2 max-w-lg text-sm leading-6 text-slate-500">
-                mDNS 自动发现局域网服务，跨网段时再扫二维码。主界面不常驻 IP 输入框，连接一次，之后自动重连。
+                {{ $t("features.connectionBody") }}
               </p>
               <div class="mt-5 flex flex-wrap gap-2">
-                <span class="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[10px] font-bold text-slate-600">mDNS 自动广播</span>
-                <span class="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[10px] font-bold text-slate-600">2 秒连接探测</span>
-                <span class="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[10px] font-bold text-slate-600">跨网段扫码兜底</span>
+                <span class="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[10px] font-bold text-slate-600">{{ $t("features.mdns") }}</span>
+                <span class="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[10px] font-bold text-slate-600">{{ $t("features.probe") }}</span>
+                <span class="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[10px] font-bold text-slate-600">{{ $t("features.qrFallback") }}</span>
               </div>
             </div>
 
@@ -262,7 +262,7 @@ import {
               </div>
               <div class="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-ink px-3 py-1.5 text-[9px] font-bold text-white">
                 <span class="size-1.5 rounded-full bg-emerald-400" />
-                发现 LanPhotoNAS · 192.168.1.8
+                {{ $t("features.found") }}
               </div>
             </div>
           </div>

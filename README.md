@@ -102,6 +102,13 @@ uvicorn main:app --host 0.0.0.0 --port 8000
 3. 运行或打包 Release APK（已配置 `arm64-v8a` 过滤与 R8 混淆瘦身，安装包约 **9.1MB**）。
 4. 打开 App 自动发现电脑服务端，或点击 Web 后台右上角**“连接手机 App”**扫描二维码即可开始备份。
 
+### 4. 人脸识别依赖（可选）
+
+Apple Silicon macOS 使用 `onnxruntime-silicon`，Windows 根据硬件在
+`onnxruntime-gpu` 与 `onnxruntime-directml` 中二选一。完整安装命令、
+Python 3.11 wheel 处理方式、`buffalo_l` 离线模型目录和 PyInstaller 注意事项
+见 [backend/FACE_RECOGNITION.md](backend/FACE_RECOGNITION.md)。
+
 ---
 
 ## 🖥 桌面客户端（macOS / Windows）
@@ -123,8 +130,8 @@ Android、macOS 和 Windows 的软件版本统一由根目录 `version.json` 控
 
 ```json
 {
-  "version": "0.7.3",
-  "build": 22
+  "version": "0.8.10",
+  "build": 33
 }
 ```
 
@@ -179,6 +186,25 @@ macOS 构建脚本会拒绝链接 `/opt/homebrew` 或 `/usr/local` 动态库的 
 
 授权 API 与其他业务接口一样要求登录 Token。授权文件的签名被篡改或损坏时会
 自动回退为 `FREE`，不会影响已有媒体文件的浏览。
+
+## 🌐 国际化（简体中文 / English）
+
+管理端、Android、macOS 和 Windows 客户端共享根目录
+`shared/i18n/zh.json` 与 `shared/i18n/en.json`。首次启动按系统语言选择：
+中文环境使用 `zh`，其他环境统一回退到 `en`。
+
+- Web 管理后台使用 `vue-i18n`，语言选择保存在 `localStorage`，并同步更新
+  `<html lang>`、页面标题和 SEO 描述。
+- Android 通过 Gradle assets 直接读取共享 JSON，语言选择保存在
+  SharedPreferences；`values` / `values-zh-rCN` 负责应用名称、通知和权限说明。
+- macOS/Windows 桌面托盘提供语言切换，偏好保存在用户数据目录的
+  `settings.json`。
+- macOS 通过 `en.lproj/InfoPlist.strings` 和
+  `zh-Hans.lproj/InfoPlist.strings` 本地化系统隐私权限与显示名称。
+- Windows 的 Inno Setup 安装器启动时提供 English / 简体中文选择，安装界面、
+  快捷方式和启动项使用各自语言。
+
+`landing-page/` 不在本阶段国际化范围内。
 
 ## 🔒 隐私与安全说明
 * 本项目设计初衷为**纯内网运行**，所有照片原图、缩略图及元数据均存储在个人设备中，不依赖任何第三方云服务。

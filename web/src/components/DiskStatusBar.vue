@@ -25,22 +25,22 @@ const emit = defineEmits<{
   <section class="panel overflow-hidden">
     <div class="flex flex-wrap items-center justify-between gap-3 border-b border-black/[0.055] px-5 py-4 sm:px-6">
       <div>
-        <p class="text-sm font-bold">移动硬盘</p>
-        <p class="mt-0.5 text-xs text-black/40">挂载状态每 30 秒自动刷新</p>
+        <p class="text-sm font-bold">{{ $t("disk.title") }}</p>
+        <p class="mt-0.5 text-xs text-black/40">{{ $t("disk.statusHint") }}</p>
       </div>
       <div class="flex items-center gap-2">
         <button
           class="soft-button !h-9 !px-3"
           :disabled="loading"
-          title="刷新硬盘状态"
+          :title="$t('disk.refresh')"
           @click="emit('refresh')"
         >
           <RefreshCw :size="15" :class="{ 'animate-spin': loading }" />
-          <span class="hidden sm:inline">刷新</span>
+          <span class="hidden sm:inline">{{ $t("common.refresh") }}</span>
         </button>
         <button class="primary-button !h-9 !px-3.5 !py-0" @click="emit('scan')">
           <ScanLine :size="15" />
-          扫描新硬盘
+          {{ $t("disk.scanNew") }}
         </button>
       </div>
     </div>
@@ -67,7 +67,7 @@ const emit = defineEmits<{
               <p class="truncate text-sm font-bold">{{ disk.disk_name }}</p>
             </div>
             <p class="mt-1 truncate font-mono text-[10px] text-black/36">
-              {{ disk.mount_path ?? "未挂载" }}
+              {{ disk.mount_path ?? $t("disk.notMounted") }}
             </p>
           </div>
         </div>
@@ -78,10 +78,10 @@ const emit = defineEmits<{
           >
             <Cable v-if="disk.is_online" :size="13" />
             <WifiOff v-else :size="13" />
-            {{ disk.is_online ? "已挂载" : "未连接" }}
+            {{ disk.is_online ? $t("disk.mounted") : $t("common.notConnected") }}
           </span>
           <span class="text-black/34">
-            上次在线 {{ formatDate(disk.last_seen_at, true) }}
+            {{ $t("disk.lastSeen", { date: formatDate(disk.last_seen_at, true) }) }}
           </span>
         </div>
       </article>
@@ -90,7 +90,7 @@ const emit = defineEmits<{
     <div v-else class="flex min-h-32 items-center justify-center gap-3 px-6 py-10 text-sm text-black/38">
       <LoaderCircle v-if="loading" :size="18" class="animate-spin" />
       <HardDrive v-else :size="18" />
-      {{ loading ? "正在扫描挂载点…" : "尚未注册移动硬盘" }}
+      {{ loading ? $t("disk.scanning") : $t("disk.none") }}
     </div>
   </section>
 </template>

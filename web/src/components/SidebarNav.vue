@@ -11,13 +11,16 @@ import {
 } from "lucide-vue-next";
 import { computed, onMounted, ref } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
+import { useI18n } from "vue-i18n";
 import PhoneConnectionModal from "./PhoneConnectionModal.vue";
+import LanguageSwitch from "./LanguageSwitch.vue";
 import LicenseStatusBadge from "./LicenseStatusBadge.vue";
 import { useNasStore } from "../stores/nas";
 import { useAuthStore } from "../stores/auth";
 
 const route = useRoute();
 const router = useRouter();
+const { t } = useI18n();
 const store = useNasStore();
 const auth = useAuthStore();
 const phoneConnectionOpen = ref(false);
@@ -26,12 +29,12 @@ const onlineCount = computed(
 );
 
 const navItems = computed(() => [
-  { to: "/dashboard", label: "概览", icon: LayoutDashboard },
-  { to: "/gallery", label: "时光轴", icon: Images },
-  { to: "/rules", label: "归档规则", icon: FolderCog },
-  { to: "/legacy", label: "历史数据", icon: DatabaseBackup },
+  { to: "/dashboard", label: t("nav.dashboard"), icon: LayoutDashboard },
+  { to: "/gallery", label: t("nav.timeline"), icon: Images },
+  { to: "/rules", label: t("nav.rules"), icon: FolderCog },
+  { to: "/legacy", label: t("nav.legacy"), icon: DatabaseBackup },
   ...(auth.state.user?.is_admin
-    ? [{ to: "/members", label: "家庭成员", icon: Users }]
+    ? [{ to: "/members", label: t("nav.members"), icon: Users }]
     : []),
 ]);
 
@@ -62,13 +65,13 @@ onMounted(() => {
       <div>
         <p class="text-[15px] font-bold tracking-tight">LanPhotoNAS</p>
         <p class="text-[10px] uppercase tracking-[0.19em] text-white/38">
-          Private library
+          {{ t("app.tagline") }}
         </p>
       </div>
       <button
         class="ml-auto grid h-9 w-9 place-items-center rounded-xl text-white/42 transition hover:bg-white/10 hover:text-white"
-        title="连接手机 App"
-        aria-label="连接手机 App"
+        :title="t('nav.connectPhone')"
+        :aria-label="t('nav.connectPhone')"
         @click="phoneConnectionOpen = true"
       >
         <Smartphone :size="17" />
@@ -76,6 +79,9 @@ onMounted(() => {
     </div>
     <div class="mt-4 px-1">
       <LicenseStatusBadge class="w-full justify-center" />
+    </div>
+    <div class="mt-2 px-1">
+      <LanguageSwitch class="w-full justify-center" />
     </div>
 
     <nav class="mt-10 space-y-1.5">
@@ -108,27 +114,27 @@ onMounted(() => {
           <p class="truncate text-xs font-semibold text-white/86">{{ auth.state.user?.display_name }}</p>
           <p class="mt-0.5 truncate font-mono text-[9px] text-white/32">@{{ auth.state.user?.username }}</p>
         </div>
-        <button class="rounded-lg p-1.5 text-white/35 hover:bg-white/10 hover:text-white" aria-label="切换账号" @click="logout">
+        <button class="rounded-lg p-1.5 text-white/35 hover:bg-white/10 hover:text-white" :aria-label="t('nav.switchAccount')" @click="logout">
           <LogOut :size="15" />
         </button>
       </div>
       <div class="flex items-center justify-between">
         <span class="text-[10px] font-semibold uppercase tracking-[0.15em] text-white/34">
-          Storage
+          {{ t("common.storage") }}
         </span>
         <span class="flex items-center gap-1.5 text-[11px] text-white/52">
           <span
             class="h-1.5 w-1.5 rounded-full"
             :class="onlineCount ? 'bg-emerald-400' : 'bg-red-400'"
           />
-          {{ onlineCount }}/{{ store.state.disks.length }} 在线
+          {{ onlineCount }}/{{ store.state.disks.length }} {{ t("common.online") }}
         </span>
       </div>
       <p class="mt-4 text-[13px] font-semibold text-white/84">
-        局域网私有存储
+        {{ t("app.tagline") }}
       </p>
       <p class="mt-1 text-[11px] leading-relaxed text-white/35">
-        缩略图常驻电脑，原图安全归档至冷盘。
+        {{ t("gallery.timelineDescription") }}
       </p>
     </div>
   </aside>
@@ -145,16 +151,17 @@ onMounted(() => {
           <span class="hidden truncate text-sm font-bold sm:inline">LanPhotoNAS</span>
         </RouterLink>
         <div class="flex min-w-0 items-center justify-end gap-1">
+          <LanguageSwitch compact />
           <LicenseStatusBadge compact />
           <button
             class="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white text-black/38 shadow-sm"
-            title="连接手机 App"
-            aria-label="连接手机 App"
+            :title="t('nav.connectPhone')"
+            :aria-label="t('nav.connectPhone')"
             @click="phoneConnectionOpen = true"
           >
             <Smartphone :size="16" />
           </button>
-          <button class="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white text-black/38 shadow-sm" aria-label="切换账号" @click="logout">
+          <button class="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white text-black/38 shadow-sm" :aria-label="t('nav.switchAccount')" @click="logout">
             <LogOut :size="16" />
           </button>
         </div>

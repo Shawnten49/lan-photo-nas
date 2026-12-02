@@ -1,0 +1,8 @@
+"CFBundleDisplayName" = "LanPhotoNAS";
+"CFBundleName" = "LanPhotoNAS";
+"NSLocalNetworkUsageDescription" = "LanPhotoNAS 需要访问本地网络，以便手机连接电脑服务端并传输照片。";
+"NSPhotoLibraryUsageDescription" = "LanPhotoNAS 需要访问照片图库，以便建立索引并生成缩略图。";
+"NSDocumentsFolderUsageDescription" = "LanPhotoNAS 需要访问文稿文件夹，以读取或整理你选择的历史相册目录。";
+"NSDownloadsFolderUsageDescription" = "LanPhotoNAS 需要访问下载文件夹，以读取你选择的历史相册目录。";
+"NSDesktopFolderUsageDescription" = "LanPhotoNAS 需要访问桌面文件夹，以读取你选择的历史相册目录。";
+"NSRemovableVolumesUsageDescription" = "LanPhotoNAS 需要访问外接移动硬盘，以归档照片和视频。";

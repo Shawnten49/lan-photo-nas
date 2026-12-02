@@ -12,8 +12,17 @@ function directPurchaseRoute(): Plugin {
         }
 
         const url = new URL(request.url, "http://localhost");
-        if (url.pathname === "/buy-direct" || url.pathname === "/buy-direct/") {
-          request.url = `/buy-direct/index.html${url.search}`;
+        const purchasePages: Record<string, string> = {
+          "/buy-direct": "/buy-direct/index.html",
+          "/buy-direct/": "/buy-direct/index.html",
+          "/buy-cn": "/buy-cn/index.html",
+          "/buy-cn/": "/buy-cn/index.html",
+          "/buy-en": "/buy-en/index.html",
+          "/buy-en/": "/buy-en/index.html",
+        };
+        const page = purchasePages[url.pathname];
+        if (page) {
+          request.url = `${page}${url.search}`;
         }
         next();
       });

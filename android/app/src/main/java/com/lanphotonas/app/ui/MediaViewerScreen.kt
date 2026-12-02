@@ -86,6 +86,10 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.lanphotonas.app.MediaViewerUiState
 import com.lanphotonas.app.MediaViewerViewModel
+import com.lanphotonas.app.i18n.AppLanguage
+import com.lanphotonas.app.i18n.AppStrings
+import com.lanphotonas.app.i18n.LocalAppStrings
+import com.lanphotonas.app.i18n.RuntimeI18n
 import androidx.core.content.ContextCompat
 import java.time.Instant
 import java.time.ZoneId
@@ -238,6 +242,7 @@ private fun TopMediaBar(
     pageCount: Int,
     onBack: () -> Unit,
 ) {
+    val strings = LocalAppStrings.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -257,7 +262,7 @@ private fun TopMediaBar(
         ) {
             Icon(
                 Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = "返回",
+                contentDescription = strings["viewer.back"],
                 tint = Color.White,
             )
         }
@@ -267,7 +272,7 @@ private fun TopMediaBar(
                 .padding(horizontal = 10.dp),
         ) {
             Text(
-                formatTakenAt(media.takenAtMillis),
+                formatTakenAt(media.takenAtMillis, strings.language),
                 color = Color.White,
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
@@ -289,13 +294,14 @@ private fun TopMediaBar(
 
 @Composable
 private fun StorageBadge(media: UnifiedMedia) {
+    val strings = LocalAppStrings.current
     val label = when (media.state) {
-        UnifiedMediaState.LOCAL_ONLY -> "手机本地"
-        UnifiedMediaState.BACKED_UP_MAC -> "电脑本地"
+        UnifiedMediaState.LOCAL_ONLY -> strings["viewer.localPhone"]
+        UnifiedMediaState.BACKED_UP_MAC -> strings["viewer.localComputer"]
         UnifiedMediaState.ARCHIVED_DISK_ONLINE ->
-            media.diskName ?: "移动硬盘"
+            media.diskName ?: strings["viewer.mobileDisk"]
         UnifiedMediaState.ARCHIVED_DISK_OFFLINE ->
-            "${media.diskName ?: "移动硬盘"} · 离线"
+            "${media.diskName ?: strings["viewer.mobileDisk"]} · ${strings["common.offline"]}"
     }
     Surface(
         color = Color.White.copy(alpha = 0.14f),
@@ -336,6 +342,7 @@ private fun BottomMediaActionBar(
     onDownload: () -> Unit,
     onDetails: () -> Unit,
 ) {
+    val strings = LocalAppStrings.current
     val isSaving = viewerState.downloadingKey == media.key
     val progress = viewerState.downloadProgress?.coerceIn(0f, 1f) ?: 0f
 
@@ -389,7 +396,7 @@ private fun BottomMediaActionBar(
                             strokeWidth = 2.5.dp,
                         )
                         Spacer(Modifier.width(9.dp))
-                        Text("正在检查本地媒体…")
+                        Text(strings["viewer.checkingLocal"])
                     }
 
                     isSaving -> {
@@ -401,7 +408,7 @@ private fun BottomMediaActionBar(
                             strokeWidth = 2.5.dp,
                         )
                         Spacer(Modifier.width(9.dp))
-                        Text("保存中 ${(progress * 100).toInt()}%")
+                        Text(strings.format("viewer.saving", "progress" to (progress * 100).toInt()))
                     }
 
                     localExists -> {
@@ -411,7 +418,7 @@ private fun BottomMediaActionBar(
                             modifier = Modifier.size(20.dp),
                         )
                         Spacer(Modifier.width(7.dp))
-                        Text("已在手机本地")
+                        Text(strings["viewer.savedLocal"])
                     }
 
                     media.remote == null -> {
@@ -421,7 +428,7 @@ private fun BottomMediaActionBar(
                             modifier = Modifier.size(19.dp),
                         )
                         Spacer(Modifier.width(7.dp))
-                        Text("手机本地原图")
+                        Text(strings["viewer.localPhone"])
                     }
 
                     !media.isAvailable -> {
@@ -431,7 +438,7 @@ private fun BottomMediaActionBar(
                             modifier = Modifier.size(19.dp),
                         )
                         Spacer(Modifier.width(7.dp))
-                        Text("原图暂不可用")
+                        Text(strings["viewer.unavailable"])
                     }
 
                     else -> {
@@ -443,9 +450,12 @@ private fun BottomMediaActionBar(
                         Spacer(Modifier.width(7.dp))
                         Text(
                             if (media.fileSize > 0L) {
-                                "保存原图 (${formatBytes(media.fileSize)})"
+                                strings.format(
+                                    "viewer.saveOriginalSize",
+                                    "size" to formatBytes(media.fileSize),
+                                )
                             } else {
-                                "保存原图"
+                                strings["viewer.saveOriginal"]
                             },
                         )
                     }
@@ -466,7 +476,7 @@ private fun BottomMediaActionBar(
                     modifier = Modifier.size(19.dp),
                 )
                 Spacer(Modifier.width(6.dp))
-                Text("详情")
+                Text(strings["viewer.details"])
             }
         }
     }
@@ -474,6 +484,7 @@ private fun BottomMediaActionBar(
 
 @Composable
 private fun MediaDetailsSheet(media: UnifiedMedia) {
+    val strings = LocalAppStrings.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -481,7 +492,7 @@ private fun MediaDetailsSheet(media: UnifiedMedia) {
             .padding(bottom = 30.dp),
     ) {
         Text(
-            "媒体详情",
+            strings["viewer.mediaDetails"],
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
         )
@@ -493,25 +504,28 @@ private fun MediaDetailsSheet(media: UnifiedMedia) {
             overflow = TextOverflow.Ellipsis,
         )
         HorizontalDivider(modifier = Modifier.padding(vertical = 18.dp))
-        DetailRow("拍摄时间", formatTakenAt(media.takenAtMillis))
         DetailRow(
-            "分辨率",
+            strings["viewer.takenAt"],
+            formatTakenAt(media.takenAtMillis, strings.language),
+        )
+        DetailRow(
+            strings["viewer.resolution"],
             if (media.remote != null && media.remote.width > 0 && media.remote.height > 0) {
                 "${media.remote.width} × ${media.remote.height}"
             } else {
-                "未知"
+                strings["common.unknown"]
             },
         )
-        DetailRow("文件大小", formatBytes(media.fileSize))
-        DetailRow("所属文件夹", media.folderName ?: "未归档")
-        DetailRow("存储位置", storageLocationLabel(media))
+        DetailRow(strings["viewer.fileSize"], formatBytes(media.fileSize))
+        DetailRow(strings["viewer.folder"], media.folderName ?: strings["viewer.uncategorized"])
+        DetailRow(strings["viewer.storageLocation"], storageLocationLabel(media, strings))
         DetailRow(
-            "物理路径",
-            media.remote?.relativePath ?: media.localUri ?: "未知",
+            strings["viewer.physicalPath"],
+            media.remote?.relativePath ?: media.localUri ?: strings["common.unknown"],
             isMonospace = true,
         )
         if (media.mediaType == "video" && (media.remote?.duration ?: 0.0) > 0.0) {
-            DetailRow("视频时长", formatDuration(media.remote?.duration ?: 0.0))
+            DetailRow(strings["viewer.duration"], formatDuration(media.remote?.duration ?: 0.0))
         }
         Spacer(Modifier.height(10.dp))
     }
@@ -556,6 +570,7 @@ private fun PhotoPage(
     preferredLocalUri: Uri?,
     remoteRawUrl: String?,
 ) {
+    val strings = LocalAppStrings.current
     val context = LocalContext.current
     var fullLoaded by remember(media.key) { mutableStateOf(false) }
     var loadError by remember(media.key, preferredLocalUri, remoteRawUrl) {
@@ -614,7 +629,7 @@ private fun PhotoPage(
                 onError = { result ->
                     reportError(
                         result.result.throwable.localizedMessage
-                            ?: "无法读取本地媒体",
+                            ?: strings["viewer.unavailable"],
                     )
                 },
             )
@@ -636,7 +651,7 @@ private fun PhotoPage(
                     onError = { result ->
                         reportError(
                             result.result.throwable.localizedMessage
-                                ?: "图片加载失败",
+                                ?: strings["viewer.imageFailed"],
                         )
                     },
                 )
@@ -660,6 +675,7 @@ private fun VideoPage(
     preferredLocalUri: Uri?,
     remoteRawUrl: String?,
 ) {
+    val strings = LocalAppStrings.current
     val context = LocalContext.current
     val localRaw = preferredLocalUri
     val playableUri = localRaw ?: remoteRawUrl?.let(Uri::parse)
@@ -709,7 +725,7 @@ private fun VideoPage(
     DisposableEffect(player) {
         val listener = object : androidx.media3.common.Player.Listener {
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
-                playerError = error.localizedMessage ?: "视频播放失败"
+                playerError = error.localizedMessage ?: strings["viewer.videoFailed"]
                 Log.e("MediaViewer", "Video load failed: ${media.fileName}", error)
             }
         }
@@ -740,6 +756,7 @@ private fun VideoPage(
 
 @Composable
 private fun ImageLoadFailureOverlay(message: String) {
+    val strings = LocalAppStrings.current
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -756,7 +773,7 @@ private fun ImageLoadFailureOverlay(message: String) {
                 tint = Color.White.copy(alpha = 0.8f),
             )
             Text(
-                "图片加载失败: $message",
+                "${strings["viewer.imageFailed"]}: $message",
                 color = Color.White,
                 style = MaterialTheme.typography.bodyMedium,
             )
@@ -766,6 +783,7 @@ private fun ImageLoadFailureOverlay(message: String) {
 
 @Composable
 private fun DiskOfflineOverlay(media: UnifiedMedia) {
+    val strings = LocalAppStrings.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -780,12 +798,15 @@ private fun DiskOfflineOverlay(media: UnifiedMedia) {
             modifier = Modifier.size(36.dp),
         )
         Text(
-            "该原图位于移动硬盘 [${media.diskName ?: "未知硬盘"}]",
+            strings.format(
+                "viewer.diskOffline",
+                "name" to (media.diskName ?: strings["common.unknown"]),
+            ),
             color = Color.White,
             style = MaterialTheme.typography.titleMedium,
         )
         Text(
-            "请将硬盘接入电脑后查看",
+            strings["viewer.connectComputer"],
             color = Color.White.copy(alpha = 0.6f),
             style = MaterialTheme.typography.bodyMedium,
         )
@@ -794,6 +815,7 @@ private fun DiskOfflineOverlay(media: UnifiedMedia) {
 
 @Composable
 private fun UnavailableOverlay() {
+    val strings = LocalAppStrings.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -808,25 +830,28 @@ private fun UnavailableOverlay() {
             modifier = Modifier.size(36.dp),
         )
         Text(
-            "原文件暂不可用",
+            strings["viewer.unavailable"],
             color = Color.White,
             style = MaterialTheme.typography.titleMedium,
         )
         Text(
-            "缩略图仍保存在电脑本地，请稍后刷新或检查硬盘状态。",
+            strings["viewer.thumbnailHint"],
             color = Color.White.copy(alpha = 0.6f),
             style = MaterialTheme.typography.bodyMedium,
         )
     }
 }
 
-private fun storageLocationLabel(media: UnifiedMedia): String = when (media.state) {
-    UnifiedMediaState.LOCAL_ONLY -> "手机本地"
-    UnifiedMediaState.BACKED_UP_MAC -> "电脑本地"
+private fun storageLocationLabel(
+    media: UnifiedMedia,
+    strings: AppStrings,
+): String = when (media.state) {
+    UnifiedMediaState.LOCAL_ONLY -> strings["viewer.localPhone"]
+    UnifiedMediaState.BACKED_UP_MAC -> strings["viewer.localComputer"]
     UnifiedMediaState.ARCHIVED_DISK_ONLINE ->
-        media.diskName ?: "移动硬盘"
+        media.diskName ?: strings["viewer.mobileDisk"]
     UnifiedMediaState.ARCHIVED_DISK_OFFLINE ->
-        "${media.diskName ?: "移动硬盘"}（未连接）"
+        "${media.diskName ?: strings["viewer.mobileDisk"]} (${strings["common.notConnected"]})"
 }
 
 private fun localUriFor(
@@ -845,11 +870,19 @@ private fun remoteUrlFor(
     state: MediaViewerUiState,
 ): String? = state.previewByKey[media.key]?.remoteRawUrl ?: media.rawUrl
 
-private fun formatTakenAt(timestampMillis: Long): String {
-    if (timestampMillis <= 0L) return "拍摄时间未知"
+private fun formatTakenAt(timestampMillis: Long, language: AppLanguage): String {
+    if (timestampMillis <= 0L) {
+        return RuntimeI18n.get("viewer.takenUnknown")
+    }
     return Instant.ofEpochMilli(timestampMillis)
         .atZone(ZoneId.systemDefault())
-        .format(TAKEN_AT_FORMATTER)
+        .format(
+            if (language == AppLanguage.ZH) {
+                TAKEN_AT_FORMATTER
+            } else {
+                TAKEN_AT_FORMATTER_EN
+            },
+        )
 }
 
 private fun formatDuration(durationSeconds: Double): String {
@@ -866,3 +899,5 @@ private fun formatDuration(durationSeconds: Double): String {
 
 private val TAKEN_AT_FORMATTER: DateTimeFormatter =
     DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.CHINA)
+private val TAKEN_AT_FORMATTER_EN: DateTimeFormatter =
+    DateTimeFormatter.ofPattern("MMM d, yyyy HH:mm", Locale.US)

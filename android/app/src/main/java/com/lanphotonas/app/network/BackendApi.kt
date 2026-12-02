@@ -29,6 +29,7 @@ import okio.BufferedSink
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.coroutines.coroutineContext
+import com.lanphotonas.app.i18n.RuntimeI18n
 
 object ApiPaths {
     const val CHECK_HASHES = "/api/media/check_hashes"
@@ -414,12 +415,21 @@ class BackendApi(
         val error = parsed?.optString("error").orEmpty()
         if (error == "disk_offline") {
             val disk = parsed?.optString("disk_name").orEmpty()
-            return "${disk.ifBlank { "目标硬盘" }} 当前未连接"
+            return RuntimeI18n.format(
+                "media.diskNotConnected",
+                "name" to disk.ifBlank { RuntimeI18n.get("viewer.mobileDisk") },
+            )
+        }
+        if (error == "trial_limit_reached") {
+            return RuntimeI18n.get("error.trialLimit")
+        }
+        if (error == "pro_feature_required") {
+            return RuntimeI18n.get("error.proFeature")
         }
         val message = parsed?.optString("message").orEmpty()
         if (message.isNotBlank()) return message
         if (error.isNotBlank()) return error
-        return "LanPhotoNAS API 请求失败（HTTP $statusCode）"
+        return RuntimeI18n.format("error.httpStatus", "status" to statusCode)
     }
 
     private fun extractErrorCode(body: String): String? =
@@ -475,7 +485,7 @@ class BackendApi(
             val normalizedBase = baseUrl.trim().trimEnd('/')
             require(normalizedBase.startsWith("http://") ||
                 normalizedBase.startsWith("https://")) {
-                "服务器地址必须以 http:// 或 https:// 开头"
+                RuntimeI18n.get("server.invalidScheme")
             }
             normalizedBase.toHttpUrl()
             return "$normalizedBase$path"
@@ -489,10 +499,13 @@ class BackendApi(
         override fun intercept(chain: Interceptor.Chain): Response {
             val token = authStore.currentToken
             val request = if (token.isBlank()) {
-                chain.request()
+                chain.request().newBuilder()
+                    .header("Accept-Language", RuntimeI18n.languageTag())
+                    .build()
             } else {
                 chain.request().newBuilder()
                     .header("Authorization", "Bearer $token")
+                    .header("Accept-Language", RuntimeI18n.languageTag())
                     .build()
             }
             val response = chain.proceed(request)

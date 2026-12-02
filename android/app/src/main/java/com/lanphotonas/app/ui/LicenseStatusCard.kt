@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.lanphotonas.app.network.ServerLicenseStatus
+import com.lanphotonas.app.i18n.LocalAppStrings
 
 @Composable
 fun LicenseStatusCard(
@@ -38,6 +39,7 @@ fun LicenseStatusCard(
     modifier: Modifier = Modifier,
     onRefresh: (() -> Unit)? = null,
 ) {
+    val strings = LocalAppStrings.current
     val accent = if (status.isPro) Color(0xFF2E7D4F) else Color(0xFFAD6F1F)
     val container = if (status.isPro) Color(0xFFE7F2EA) else Color(0xFFFFF3DD)
     val progress = if (status.trialLimit > 0) {
@@ -73,16 +75,22 @@ fun LicenseStatusCard(
                 }
                 Column(Modifier.weight(1f)) {
                     Text(
-                        if (status.isPro) "✨ 专业版已激活" else "免费试用版",
+                        if (status.isPro) strings["license.pro"] else strings["license.free"],
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = accent,
                     )
                     Text(
                         if (status.isPro) {
-                            status.licenseId?.let { "授权编号：$it" } ?: "无限备份与冷归档已解锁"
+                            status.licenseId?.let {
+                                strings.format("license.idLabel", "id" to it)
+                            } ?: strings["license.unlimitedBackup"]
                         } else {
-                            "已用 ${status.currentCount} / ${status.trialLimit} · 达到上限后上传会暂停"
+                            strings.format(
+                                "license.freeLong",
+                                "current" to status.currentCount,
+                                "limit" to status.trialLimit,
+                            )
                         },
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -98,7 +106,7 @@ fun LicenseStatusCard(
                     IconButton(onClick = onRefresh, modifier = Modifier.size(34.dp)) {
                         Icon(
                             Icons.Rounded.Refresh,
-                            contentDescription = "刷新授权状态",
+                            contentDescription = strings["common.refresh"],
                             tint = accent,
                         )
                     }
@@ -114,7 +122,7 @@ fun LicenseStatusCard(
                     trackColor = accent.copy(alpha = 0.13f),
                 )
                 Text(
-                    "请在电脑端 Web 管理后台输入激活码；激活后返回此页刷新即可解除限制。",
+                    strings["license.keyHint"],
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

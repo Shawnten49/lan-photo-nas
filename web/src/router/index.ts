@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from "vue-router";
 import { readStoredSession } from "../api/session";
+import { i18n } from "../i18n";
 
 const router = createRouter({
   history: createWebHistory(),
@@ -8,7 +9,7 @@ const router = createRouter({
       path: "/login",
       name: "login",
       component: () => import("../views/LoginView.vue"),
-      meta: { title: "成员登录", public: true },
+      meta: { titleKey: "auth.title", public: true },
     },
     {
       path: "/",
@@ -18,31 +19,31 @@ const router = createRouter({
       path: "/members",
       name: "members",
       component: () => import("../views/MembersView.vue"),
-      meta: { title: "家庭成员", adminOnly: true },
+      meta: { titleKey: "nav.members", adminOnly: true },
     },
     {
       path: "/dashboard",
       name: "dashboard",
       component: () => import("../views/DashboardView.vue"),
-      meta: { title: "概览" },
+      meta: { titleKey: "nav.dashboard" },
     },
     {
       path: "/gallery",
       name: "gallery",
       component: () => import("../views/GalleryView.vue"),
-      meta: { title: "时光轴" },
+      meta: { titleKey: "nav.timeline" },
     },
     {
       path: "/legacy",
       name: "legacy",
       component: () => import("../views/LegacyImporterView.vue"),
-      meta: { title: "历史数据", adminOnly: true },
+      meta: { titleKey: "nav.legacy", adminOnly: true },
     },
     {
       path: "/rules",
       name: "rules",
       component: () => import("../views/ArchiveRulesView.vue"),
-      meta: { title: "归档规则" },
+      meta: { titleKey: "nav.rules" },
     },
     {
       path: "/:pathMatch(.*)*",
@@ -53,7 +54,8 @@ const router = createRouter({
 });
 
 router.afterEach((to) => {
-  document.title = `${String(to.meta.title ?? "管理")} · LanPhotoNAS`;
+  const titleKey = String(to.meta.titleKey ?? "nav.dashboard");
+  document.title = `${i18n.global.t(titleKey)} · LanPhotoNAS`;
 });
 
 router.beforeEach((to) => {

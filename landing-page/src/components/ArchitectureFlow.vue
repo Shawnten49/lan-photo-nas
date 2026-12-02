@@ -1,30 +1,32 @@
 <script setup lang="ts">
 import { HardDrive, Laptop, ShieldCheck, Smartphone } from "lucide-vue-next";
-import { onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { useI18n } from "vue-i18n";
 
+const { t } = useI18n();
 const activeIndex = ref(1);
 let timer: ReturnType<typeof setInterval> | undefined;
 
-const steps = [
+const steps = computed(() => [
   {
-    title: "手机采集",
-    label: "原图上传",
-    detail: "4K 视频分片直传",
+    title: t("arch.phone"),
+    label: t("arch.phoneLabel"),
+    detail: t("arch.phoneDetail"),
     icon: Smartphone,
   },
   {
-    title: "电脑热存储",
-    label: "LOCAL HUB",
-    detail: "索引 + WebP 缩略图",
+    title: t("arch.computer"),
+    label: t("arch.computerLabel"),
+    detail: t("arch.computerDetail"),
     icon: Laptop,
   },
   {
-    title: "硬盘冷归档",
-    label: "COLD ARCHIVE",
-    detail: "SHA256 原子迁移",
+    title: t("arch.disk"),
+    label: t("arch.diskLabel"),
+    detail: t("arch.diskDetail"),
     icon: HardDrive,
   },
-];
+]);
 
 function setActive(index: number) {
   activeIndex.value = index;
@@ -34,7 +36,7 @@ function setActive(index: number) {
 function restartTimer() {
   if (timer) clearInterval(timer);
   timer = setInterval(() => {
-    activeIndex.value = (activeIndex.value + 1) % steps.length;
+    activeIndex.value = (activeIndex.value + 1) % steps.value.length;
   }, 3600);
 }
 
@@ -56,12 +58,12 @@ onBeforeUnmount(() => {
 
     <div class="relative mb-4 flex items-center justify-between gap-4">
       <div>
-        <p class="text-[10px] font-extrabold uppercase tracking-[0.22em] text-indigo-300">Your private cloud</p>
-        <p class="mt-1 text-sm font-bold text-white">一条完整的数据流转链路</p>
+        <p class="text-[10px] font-extrabold uppercase tracking-[0.22em] text-indigo-300">{{ t("arch.eyebrow") }}</p>
+        <p class="mt-1 text-sm font-bold text-white">{{ t("arch.title") }}</p>
       </div>
       <div class="flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2.5 py-1 text-[10px] font-bold text-emerald-300">
         <span class="size-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,.9)]" />
-        LAN ONLY
+        {{ t("arch.lanOnly") }}
       </div>
     </div>
 
@@ -98,7 +100,7 @@ onBeforeUnmount(() => {
             {{ step.label }}
           </p>
           <p class="mt-2 truncate text-[10px]" :class="activeIndex === index ? 'text-slate-500' : 'text-slate-400'">
-            {{ step.detail }}
+                  {{ step.detail }}
           </p>
         </button>
 
@@ -116,9 +118,9 @@ onBeforeUnmount(() => {
     <div class="relative mt-4 flex items-center justify-between border-t border-white/10 pt-3">
       <div class="flex items-center gap-1.5 text-[10px] font-medium text-slate-400">
         <ShieldCheck :size="13" class="text-emerald-400" />
-        验证通过后才切换存储指针
+        {{ t("arch.verified") }}
       </div>
-      <span class="hidden text-[9px] font-bold uppercase tracking-[0.18em] text-slate-500 sm:block">click to explore</span>
+      <span class="hidden text-[9px] font-bold uppercase tracking-[0.18em] text-slate-500 sm:block">{{ t("arch.click") }}</span>
     </div>
   </div>
 </template>

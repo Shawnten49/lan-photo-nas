@@ -1,17 +1,20 @@
 <script setup lang="ts">
 import { ArrowUpRight, Menu, X } from "lucide-vue-next";
-import { ref } from "vue";
+import { computed, ref } from "vue";
+import { useI18n } from "vue-i18n";
 import LogoMark from "./LogoMark.vue";
+import SiteLanguageSwitch from "./SiteLanguageSwitch.vue";
 
 const menuOpen = ref(false);
+const { t } = useI18n();
 
-const navItems = [
-  { label: "核心特性", href: "#features" },
-  { label: "对比优势", href: "#compare" },
-  { label: "下载试用", href: "#download" },
-  { label: "价格方案", href: "#pricing" },
-  { label: "常见问题", href: "#faq" },
-];
+const navItems = computed(() => [
+  { label: t("nav.features"), href: "#features" },
+  { label: t("nav.compare"), href: "#compare" },
+  { label: t("nav.download"), href: "#download" },
+  { label: t("nav.pricing"), href: "#pricing" },
+  { label: t("nav.faq"), href: "#faq" },
+]);
 </script>
 
 <template>
@@ -21,7 +24,7 @@ const navItems = [
         <LogoMark />
       </a>
 
-      <nav class="hidden items-center gap-1 lg:flex" aria-label="主导航">
+      <nav class="hidden items-center gap-1 lg:flex" :aria-label="t('nav.mainAria')">
         <a
           v-for="item in navItems"
           :key="item.href"
@@ -32,32 +35,34 @@ const navItems = [
         </a>
       </nav>
 
-      <div class="hidden items-center gap-2 md:flex">
-        <a
-          href="#download"
-          class="rounded-xl px-4 py-2.5 text-[13px] font-bold text-slate-700 transition hover:bg-slate-100 hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-600"
+      <div class="flex shrink-0 items-center gap-2">
+        <div class="hidden items-center gap-2 md:flex">
+          <a
+            href="#download"
+            class="rounded-xl px-4 py-2.5 text-[13px] font-bold text-slate-700 transition hover:bg-slate-100 hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-600"
+          >
+            {{ t("nav.freeDownload") }}
+          </a>
+          <a
+            href="#pricing"
+            class="inline-flex items-center gap-1.5 rounded-xl bg-ink px-4 py-2.5 text-[13px] font-bold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-brand-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+          >
+            {{ t("nav.getPro") }}
+            <ArrowUpRight :size="14" :stroke-width="2.2" />
+          </a>
+        </div>
+        <button
+          type="button"
+          class="grid size-10 place-items-center rounded-xl border border-slate-200 bg-white text-slate-700 md:hidden"
+          :aria-label="menuOpen ? t('nav.closeMenu') : t('nav.openMenu')"
+          :aria-expanded="menuOpen"
+          @click="menuOpen = !menuOpen"
         >
-          免费下载
-        </a>
-        <a
-          href="#pricing"
-          class="inline-flex items-center gap-1.5 rounded-xl bg-ink px-4 py-2.5 text-[13px] font-bold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-brand-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
-        >
-          获取专业版
-          <ArrowUpRight :size="14" :stroke-width="2.2" />
-        </a>
+          <X v-if="menuOpen" :size="20" />
+          <Menu v-else :size="20" />
+        </button>
+        <SiteLanguageSwitch compact />
       </div>
-
-      <button
-        type="button"
-        class="grid size-10 place-items-center rounded-xl border border-slate-200 bg-white text-slate-700 md:hidden"
-        :aria-label="menuOpen ? '关闭导航菜单' : '打开导航菜单'"
-        :aria-expanded="menuOpen"
-        @click="menuOpen = !menuOpen"
-      >
-        <X v-if="menuOpen" :size="20" />
-        <Menu v-else :size="20" />
-      </button>
     </div>
 
     <Transition
@@ -69,7 +74,7 @@ const navItems = [
       leave-to-class="-translate-y-2 opacity-0"
     >
       <div v-if="menuOpen" class="absolute inset-x-0 top-full border-t border-slate-200 bg-white/95 px-5 py-4 shadow-card backdrop-blur-xl md:hidden">
-        <nav class="mx-auto flex max-w-7xl flex-col gap-1" aria-label="移动端导航">
+        <nav class="mx-auto flex max-w-7xl flex-col gap-1" :aria-label="t('nav.mobileAria')">
           <a
             v-for="item in navItems"
             :key="item.href"
@@ -80,8 +85,8 @@ const navItems = [
             {{ item.label }}
           </a>
           <div class="mt-2 grid grid-cols-2 gap-2">
-            <a href="#download" class="button-secondary !py-3" @click="menuOpen = false">免费下载</a>
-            <a href="#pricing" class="button-primary !py-3" @click="menuOpen = false">获取专业版</a>
+            <a href="#download" class="button-secondary !py-3" @click="menuOpen = false">{{ t("nav.freeDownload") }}</a>
+            <a href="#pricing" class="button-primary !py-3" @click="menuOpen = false">{{ t("nav.getPro") }}</a>
           </div>
         </nav>
       </div>

@@ -18,6 +18,8 @@ VERSION_FILE = PROJECT_ROOT / "version.json"
 WEB_DIST = PROJECT_ROOT / "web" / "dist"
 BIN_DIR = PROJECT_ROOT / "backend" / "bin"
 ASSETS_DIR = PROJECT_ROOT / "assets"
+SHARED_I18N_DIR = PROJECT_ROOT / "shared" / "i18n"
+MACOS_I18N_DIR = PROJECT_ROOT / "desktop_i18n"
 ICON_PATH = PROJECT_ROOT / "assets" / "LanPhotoNAS.ico"
 BUILD_ONEDIR = os.getenv("LANPHOTO_BUILD_MODE", "onefile").casefold() == "onedir"
 WINDOWS_VERSION_FILE = PROJECT_ROOT / "build" / "windows-version-info.txt"
@@ -62,6 +64,9 @@ datas = [
     (str(WEB_DIST), "web_dist"),
     (str(BIN_DIR), "bin"),
     (str(ASSETS_DIR), "assets"),
+    (str(SHARED_I18N_DIR), "shared/i18n"),
+    (str(MACOS_I18N_DIR / "en.lproj"), "en.lproj"),
+    (str(MACOS_I18N_DIR / "zh-Hans.lproj"), "zh-Hans.lproj"),
     (str(VERSION_FILE), "."),
 ]
 datas += collect_data_files("pillow_heif")
@@ -148,11 +153,37 @@ if sys.platform == "darwin":
         info_plist={
             "CFBundleDisplayName": APP_NAME,
             "CFBundleName": APP_NAME,
+            "CFBundleDevelopmentRegion": "en",
+            "CFBundleLocalizations": ["en", "zh-Hans"],
             "CFBundleShortVersionString": APP_VERSION,
             "CFBundleVersion": str(APP_BUILD),
             "LSMinimumSystemVersion": "12.0",
             "LSUIElement": True,
             "NSHighResolutionCapable": True,
+            "NSLocalNetworkUsageDescription": (
+                "LanPhotoNAS needs local network access so phones can connect "
+                "to the computer server and transfer photos."
+            ),
+            "NSPhotoLibraryUsageDescription": (
+                "LanPhotoNAS needs photo library access to index media and "
+                "generate thumbnails."
+            ),
+            "NSDocumentsFolderUsageDescription": (
+                "LanPhotoNAS needs Documents folder access to read a legacy "
+                "library you select."
+            ),
+            "NSDownloadsFolderUsageDescription": (
+                "LanPhotoNAS needs Downloads folder access to read a legacy "
+                "library you select."
+            ),
+            "NSDesktopFolderUsageDescription": (
+                "LanPhotoNAS needs Desktop folder access to read a legacy "
+                "library you select."
+            ),
+            "NSRemovableVolumesUsageDescription": (
+                "LanPhotoNAS needs removable volume access to archive photos "
+                "and videos."
+            ),
         },
     )
 else:

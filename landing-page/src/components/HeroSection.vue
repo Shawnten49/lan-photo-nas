@@ -1,9 +1,16 @@
 <script setup lang="ts">
 import { ArrowDown, Check, Database, ShieldCheck } from "lucide-vue-next";
+import { computed } from "vue";
+import { useI18n } from "vue-i18n";
 import ArchitectureFlow from "./ArchitectureFlow.vue";
 import ProductShells from "./ProductShells.vue";
 
-const proofPoints = ["无需公网 IP", "原图归你所有", "一次买断"];
+const { t } = useI18n();
+const proofPoints = computed(() => [
+  t("hero.point1"),
+  t("hero.point2"),
+  t("hero.point3"),
+]);
 </script>
 
 <template>
@@ -17,40 +24,40 @@ const proofPoints = ["无需公网 IP", "原图归你所有", "一次买断"];
       <div class="relative z-10 lg:pb-5">
         <div class="mb-6 inline-flex items-center gap-2 rounded-full border border-brand-100 bg-white/85 px-3.5 py-2 text-[11px] font-bold text-brand-700 shadow-sm backdrop-blur">
           <ShieldCheck :size="14" :stroke-width="2.3" />
-          PRIVATE BY DESIGN · 纯本地优先
+          {{ t("hero.eyebrow") }}
           <span class="size-1 rounded-full bg-brand-400" />
           <span class="text-slate-500">v1.0</span>
         </div>
 
         <h1 class="max-w-[680px] text-balance text-[40px] font-extrabold leading-[1.08] tracking-[-0.055em] text-ink sm:text-[50px] lg:text-[44px] xl:text-[52px]">
-          告别手机存储焦虑，<br class="hidden sm:block" />
-          把<span class="relative mx-1 inline-block text-brand-600">
-            旧电脑
+          {{ t("hero.title1") }}<br class="hidden sm:block" />
+          {{ t("hero.title2") }}<span class="relative mx-1 inline-block text-brand-600">
+            {{ t("hero.title3") }}
             <svg class="absolute -bottom-1 left-0 w-full text-brand-200" viewBox="0 0 120 10" fill="none" aria-hidden="true">
               <path d="M2 7C28 2 68 2 118 5" stroke="currentColor" stroke-width="5" stroke-linecap="round" />
             </svg>
-          </span>与移动硬盘<br class="hidden sm:block" />
-          变成你的私人相册 NAS
+          </span>{{ t("hero.title4") }}<br class="hidden sm:block" />
+          {{ t("hero.title5") }}
         </h1>
 
         <p class="mt-6 max-w-[620px] text-pretty text-[15px] font-medium leading-7 text-slate-600 sm:text-[17px] sm:leading-8">
-          <span class="font-bold text-slate-800">100% 纯局域网运行</span>
+          <span class="font-bold text-slate-800">{{ t("hero.proof1") }}</span>
           <span class="mx-2 text-slate-300">·</span>
-          零公网泄露
+          {{ t("hero.proof2") }}
           <span class="mx-2 text-slate-300">·</span>
-          拔掉移动硬盘依然秒看历史照片
+          {{ t("hero.proof3") }}
           <span class="mx-2 text-slate-300">·</span>
-          一次性买断无年费
+          {{ t("hero.proof4") }}
         </p>
 
         <div class="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
           <a href="#download" class="button-primary group min-h-12 px-6">
             <ArrowDown :size="17" class="transition group-hover:translate-y-0.5" />
-            免费下载试用版
+            {{ t("hero.download") }}
           </a>
           <a href="#pricing" class="button-secondary group min-h-12 px-6">
-            购买终身专业版
-            <span class="rounded-md bg-brand-50 px-1.5 py-0.5 text-xs font-extrabold text-brand-700 transition group-hover:bg-brand-100">¥39</span>
+            {{ t("hero.buy") }}
+            <span class="rounded-md bg-brand-50 px-1.5 py-0.5 text-xs font-extrabold text-brand-700 transition group-hover:bg-brand-100">{{ t("pricing.price") }}</span>
           </a>
         </div>
 
@@ -78,8 +85,8 @@ const proofPoints = ["无需公网 IP", "原图归你所有", "一次买断"];
               <Database :size="14" />
             </span>
             <div>
-              <p class="text-[9px] font-extrabold text-ink">硬盘离线</p>
-              <p class="text-[8px] text-slate-400">缩略图仍可浏览</p>
+              <p class="text-[9px] font-extrabold text-ink">{{ t("hero.diskOffline") }}</p>
+              <p class="text-[8px] text-slate-400">{{ t("hero.thumbnailStill") }}</p>
             </div>
           </div>
         </div>

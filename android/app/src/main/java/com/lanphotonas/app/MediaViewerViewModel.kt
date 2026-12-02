@@ -10,6 +10,7 @@ import androidx.lifecycle.viewModelScope
 import com.lanphotonas.app.data.BACKUP_BACKED_UP
 import com.lanphotonas.app.data.LocalMediaEntity
 import com.lanphotonas.app.ui.UnifiedMedia
+import com.lanphotonas.app.i18n.RuntimeI18n
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -139,7 +140,7 @@ class MediaViewerViewModel(application: Application) : AndroidViewModel(applicat
             )
             if (existingUri != null) {
                 updatePreviewSource(media, existingUri)
-                showMessage("手机本地已存在该文件")
+                    showMessage(RuntimeI18n.get("media.localExists"))
                 return@launch
             }
 
@@ -195,12 +196,12 @@ class MediaViewerViewModel(application: Application) : AndroidViewModel(applicat
                     dao.markUploadedBackedUp(localEntity, savedAt)
                 }
                 updatePreviewSource(media, savedUri)
-                showMessage("已保存到手机相册")
+                    showMessage(RuntimeI18n.get("media.savedGallery"))
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
                 _uiState.update {
-                    it.copy(error = error.message ?: "下载原图失败")
+                    it.copy(error = error.message ?: RuntimeI18n.get("media.downloadFailed"))
                 }
             } finally {
                 _uiState.update {

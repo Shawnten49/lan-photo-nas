@@ -13,6 +13,7 @@ import android.provider.MediaStore
 import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import com.lanphotonas.app.network.LanPhotoApiException
+import com.lanphotonas.app.i18n.RuntimeI18n
 import com.lanphotonas.app.network.MediaItemDto
 import java.io.File
 import java.io.FileOutputStream
@@ -35,7 +36,7 @@ class MediaDownloader(
         media: MediaItemDto,
         onProgress: (downloadedBytes: Long, totalBytes: Long) -> Unit = { _, _ -> },
     ): Uri = withContext(Dispatchers.IO) {
-        require(media.rawUrl.isNotBlank()) { "媒体没有原图地址" }
+    require(media.rawUrl.isNotBlank()) { RuntimeI18n.get("media.noRawUrl") }
         val url = resolveUrl(baseUrl, media.rawUrl)
         val response = client.newCall(Request.Builder().url(url).get().build()).execute()
         response.use {
@@ -48,7 +49,7 @@ class MediaDownloader(
                 )
             }
             val body = response.body
-                ?: throw IOException("下载响应没有内容")
+        ?: throw IOException(RuntimeI18n.get("media.downloadEmpty"))
             val total = body.contentLength().takeIf { it > 0L } ?: media.fileSize
             val mimeType = inferMimeType(media.fileName, media.mediaType)
             val fileName = safeFileName(media.fileName)
@@ -104,11 +105,11 @@ class MediaDownloader(
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
         val uri = resolver.insert(collection, values)
-            ?: throw IOException("无法创建相册媒体记录")
+        ?: throw IOException(RuntimeI18n.get("media.cannotCreateRecord"))
         try {
             resolver.openOutputStream(uri, "w")?.use { output ->
                 copyWithProgress(stream, output, totalBytes, onProgress)
-            } ?: throw IOException("无法打开相册输出流")
+    } ?: throw IOException(RuntimeI18n.get("media.cannotOpenOutput"))
             resolver.update(
                 uri,
                 ContentValues().apply {
@@ -139,7 +140,7 @@ class MediaDownloader(
                 Manifest.permission.WRITE_EXTERNAL_STORAGE,
             ) != PackageManager.PERMISSION_GRANTED
         ) {
-            throw SecurityException("下载到相册需要存储写入权限")
+        throw SecurityException(RuntimeI18n.get("media.writePermission"))
         }
         val directoryName = if (mediaType == "video") {
             Environment.DIRECTORY_MOVIES
@@ -230,9 +231,15 @@ class MediaDownloader(
             val detail = json?.optString("detail").orEmpty()
             if (detail.isNotBlank()) return detail
             if (json?.optString("error") == "disk_offline") {
-                return "移动硬盘 ${json.optString("disk_name")} 未连接"
+                return RuntimeI18n.format(
+                    "media.diskNotConnected",
+                    "name" to json.optString("disk_name"),
+                )
             }
-            return "下载原图失败（HTTP $statusCode）"
+        return RuntimeI18n.format(
+            "media.downloadFailedHttp",
+            "status" to statusCode,
+        )
         }
     }
 }

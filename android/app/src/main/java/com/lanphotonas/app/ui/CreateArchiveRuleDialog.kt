@@ -42,6 +42,8 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
+import com.lanphotonas.app.i18n.AppStrings
+import com.lanphotonas.app.i18n.LocalAppStrings
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -54,6 +56,7 @@ fun CreateArchiveRuleDialog(
         applyImmediately: Boolean,
     ) -> Unit,
 ) {
+    val strings = LocalAppStrings.current
     val today = remember { LocalDate.now() }
     var folderName by remember { mutableStateOf("") }
     var startDate by remember { mutableStateOf(today) }
@@ -64,11 +67,11 @@ fun CreateArchiveRuleDialog(
     var validationMessage by remember { mutableStateOf("") }
 
     val selectedDays = ChronoUnit.DAYS.between(startDate, endDate) + 1L
-    val folderNameError = validateFolderName(folderName)
+    val folderNameError = validateFolderName(folderName, strings)
     val rangeError = when {
-        selectedDays < 1L -> "结束日期不能早于开始日期"
+        selectedDays < 1L -> strings["rules.endBeforeStart"]
         selectedDays > MAX_ARCHIVE_SPAN_DAYS ->
-            "归档区间不能超过 $MAX_ARCHIVE_SPAN_DAYS 天"
+            strings.format("rules.spanLimit", "days" to MAX_ARCHIVE_SPAN_DAYS)
         else -> ""
     }
     val canSubmit =
@@ -78,7 +81,7 @@ fun CreateArchiveRuleDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("创建日期事件归档") },
+        title = { Text(strings["rules.create"]) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
@@ -94,16 +97,16 @@ fun CreateArchiveRuleDialog(
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("文件夹名称") },
-                    placeholder = { Text("例如：20261120-北京旅游") },
+                    label = { Text(strings["rules.folderName"]) },
+                    placeholder = { Text(strings["rules.folderPlaceholder"]) },
                     supportingText = {
-                        Text("日期前缀可用 YYYYMMDD 或 YYYY-MM-DD")
+                        Text(strings["rules.dateHint"])
                     },
                     singleLine = true,
                 )
 
                 Text(
-                    "归档日期",
+                    strings["rules.archiveDate"],
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -113,13 +116,13 @@ fun CreateArchiveRuleDialog(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     DateCard(
-                        label = "开始日期",
+                        label = strings["rules.startDate"],
                         date = startDate,
                         modifier = Modifier.weight(1f),
                         onClick = { pickerTarget = DateField.START },
                     )
                     DateCard(
-                        label = "结束日期",
+                        label = strings["rules.endDate"],
                         date = endDate,
                         modifier = Modifier.weight(1f),
                         onClick = { pickerTarget = DateField.END },
@@ -132,9 +135,9 @@ fun CreateArchiveRuleDialog(
                 ) {
                     Text(
                         if (!isDateManuallyEdited) {
-                            "自动识别日期前缀"
+                            strings["rules.dateAuto"]
                         } else {
-                            "日期已手动选择"
+                            strings["rules.dateManual"]
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -151,7 +154,7 @@ fun CreateArchiveRuleDialog(
                             contentDescription = null,
                             modifier = Modifier.size(15.dp),
                         )
-                        Text("单日")
+                        Text(strings["rules.singleDay"])
                     }
                 }
 
@@ -161,7 +164,11 @@ fun CreateArchiveRuleDialog(
                     MaterialTheme.colorScheme.error
                 }
                 Text(
-                    "已选区间：共 $selectedDays 天（上限 $MAX_ARCHIVE_SPAN_DAYS 天）",
+                    strings.format(
+                        "rules.spanSelected",
+                        "days" to selectedDays,
+                        "limit" to MAX_ARCHIVE_SPAN_DAYS,
+                    ),
                     color = spanColor,
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.SemiBold,
@@ -176,7 +183,7 @@ fun CreateArchiveRuleDialog(
                         onCheckedChange = { applyImmediately = it },
                     )
                     Text(
-                        "立即整理已入库照片",
+                        strings["rules.applyNow"],
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
@@ -196,7 +203,7 @@ fun CreateArchiveRuleDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    val finalFolderError = validateFolderName(folderName)
+                    val finalFolderError = validateFolderName(folderName, strings)
                     if (
                         finalFolderError.isNotBlank() ||
                         selectedDays !in 1L..MAX_ARCHIVE_SPAN_DAYS
@@ -214,12 +221,12 @@ fun CreateArchiveRuleDialog(
                 },
                 enabled = canSubmit,
             ) {
-                Text("确定创建")
+                Text(strings["rules.confirmCreate"])
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("取消")
+                Text(strings["common.cancel"])
             }
         },
     )
@@ -252,12 +259,12 @@ fun CreateArchiveRuleDialog(
                             pickerTarget = null
                         },
                     ) {
-                        Text("确定")
+                        Text(strings["common.confirm"])
                     }
                 },
                 dismissButton = {
                     TextButton(onClick = { pickerTarget = null }) {
-                        Text("取消")
+                        Text(strings["common.cancel"])
                     }
                 },
             ) {
@@ -305,12 +312,12 @@ fun CreateArchiveRuleDialog(
                             pickerTarget = null
                         },
                     ) {
-                        Text("确定")
+                        Text(strings["common.confirm"])
                     }
                 },
                 dismissButton = {
                     TextButton(onClick = { pickerTarget = null }) {
-                        Text("取消")
+                        Text(strings["common.cancel"])
                     }
                 },
             ) {
@@ -369,11 +376,11 @@ private fun DateCard(
     }
 }
 
-private fun validateFolderName(value: String): String {
+private fun validateFolderName(value: String, strings: AppStrings): String {
     val normalized = value.trim()
-    if (normalized.isEmpty()) return "请输入文件夹名称"
+    if (normalized.isEmpty()) return strings["rules.invalidFolder"]
     if (normalized.any { it in INVALID_PATH_CHARACTERS } || normalized.any { it.isISOControl() }) {
-        return "文件夹名称不能包含 / \\ : * ? \" < > | 或控制字符"
+        return strings["rules.invalidChars"]
     }
     return ""
 }

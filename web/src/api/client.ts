@@ -1,4 +1,5 @@
 import axios, { AxiosError } from "axios";
+import { currentLocale, i18n } from "../i18n";
 import {
   appendAccessToken,
   clearStoredSession,
@@ -18,6 +19,10 @@ export const apiClient = axios.create({
 apiClient.interceptors.request.use((config) => {
   const token = currentAccessToken();
   if (token) config.headers.set("Authorization", `Bearer ${token}`);
+  config.headers.set(
+    "Accept-Language",
+    currentLocale() === "zh" ? "zh-CN" : "en",
+  );
   return config;
 });
 
@@ -32,7 +37,7 @@ apiClient.interceptors.response.use(
       const payload = (error.response.data ?? {}) as Record<string, unknown>;
       const message = typeof payload.message === "string"
         ? payload.message
-        : "免费试用额度已用完，请激活专业版继续使用";
+        : i18n.global.t("error.trialLimit");
       window.dispatchEvent(
         new CustomEvent("lanphoto:license-required", {
           detail: { message },
@@ -52,15 +57,24 @@ export function assetUrl(path: string): string {
 
 export function getApiErrorMessage(error: unknown): string {
   if (!axios.isAxiosError(error)) {
-    return error instanceof Error ? error.message : "请求失败，请稍后重试";
+    return error instanceof Error
+      ? error.message
+      : i18n.global.t("error.requestFailed");
   }
   const axiosError = error as AxiosError<Record<string, unknown>>;
   const payload = axiosError.response?.data;
   if (payload) {
     if (payload.error === "disk_offline") {
-      const diskName =
-        typeof payload.disk_name === "string" ? payload.disk_name : "目标硬盘";
-      return `${diskName} 当前未连接，请接入硬盘后重试`;
+      const diskName = typeof payload.disk_name === "string"
+        ? payload.disk_name
+        : i18n.global.t("common.storage");
+      return i18n.global.t("error.diskDisconnected", { disk: diskName });
+    }
+    if (payload.error === "trial_limit_reached") {
+      return i18n.global.t("error.trialLimit");
+    }
+    if (payload.error === "pro_feature_required") {
+      return i18n.global.t("error.proFeature");
     }
     if (typeof payload.detail === "string") return payload.detail;
     if (Array.isArray(payload.detail)) {
@@ -83,9 +97,11 @@ export function getApiErrorMessage(error: unknown): string {
     if (typeof payload.error === "string") return payload.error;
   }
   if (axiosError.code === "ECONNABORTED") {
-    return "请求超时，请检查 LAN 连接";
+    return i18n.global.t("error.timeout");
   }
-  if (!axiosError.response) return "无法连接 LanPhotoNAS 服务";
-  return `请求失败（HTTP ${axiosError.response.status}）`;
+  if (!axiosError.response) return i18n.global.t("error.unreachable");
+  return i18n.global.t("error.httpStatus", {
+    status: axiosError.response.status,
+  });
 }
 

@@ -2,12 +2,14 @@
 import { KeyRound, LoaderCircle, RefreshCw, ShieldCheck, Users } from "lucide-vue-next";
 import { computed, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
+import { useI18n } from "vue-i18n";
 import { listFamilyUsers } from "../api/auth";
 import { getApiErrorMessage } from "../api/client";
 import type { FamilyUser } from "../api/types";
 import { useAuthStore } from "../stores/auth";
 
 const router = useRouter();
+const { t } = useI18n();
 const auth = useAuthStore();
 const users = ref<FamilyUser[]>([]);
 const selected = ref<FamilyUser | null>(null);
@@ -62,10 +64,10 @@ onMounted(loadUsers);
     <section class="relative w-full max-w-2xl overflow-hidden rounded-[34px] border border-white/80 bg-white/88 p-6 shadow-float backdrop-blur-xl sm:p-9">
       <div class="flex items-start justify-between gap-4">
         <div>
-          <p class="text-[10px] font-bold uppercase tracking-[0.2em] text-moss-600">Private library</p>
-          <h1 class="mt-3 text-3xl font-bold tracking-[-0.045em] sm:text-4xl">选择家庭成员</h1>
+          <p class="text-[10px] font-bold uppercase tracking-[0.2em] text-moss-600">{{ t("app.tagline") }}</p>
+          <h1 class="mt-3 text-3xl font-bold tracking-[-0.045em] sm:text-4xl">{{ t("auth.title") }}</h1>
           <p class="mt-2 text-xs leading-relaxed text-black/42">
-            每位成员的相册、归档规则和冷盘目录彼此隔离。
+            {{ t("auth.subtitle") }}
           </p>
         </div>
         <div class="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-ink text-white">
@@ -97,13 +99,13 @@ onMounted(loadUsers);
       </div>
       <div v-else class="mt-7 rounded-[22px] border border-dashed border-black/10 p-8 text-center">
         <Users :size="28" class="mx-auto text-black/20" />
-        <p class="mt-3 text-sm font-semibold">尚未读取到家庭成员</p>
-        <p class="mt-1 text-xs text-black/36">请确认 FastAPI 服务已启动。</p>
+        <p class="mt-3 text-sm font-semibold">{{ t("auth.noMembers") }}</p>
+        <p class="mt-1 text-xs text-black/36">{{ t("auth.checkService") }}</p>
       </div>
 
       <form class="mt-7" @submit.prevent="submit">
         <label class="text-xs font-semibold text-black/58" for="login-pin">
-          {{ selected ? `输入 ${selected.display_name} 的 PIN 码` : "请先选择成员" }}
+          {{ selected ? t("auth.enterPin", { name: selected.display_name }) : t("auth.selectMember") }}
         </label>
         <div class="mt-2 flex gap-2">
           <div class="relative min-w-0 flex-1">
@@ -119,14 +121,14 @@ onMounted(loadUsers);
               inputmode="numeric"
               autocomplete="current-password"
               maxlength="64"
-              placeholder="4～6 位 PIN"
+          :placeholder="t('auth.pinPlaceholder')"
               :disabled="!selected"
             />
           </div>
           <button class="primary-button min-w-28" :disabled="!canLogin" type="submit">
             <LoaderCircle v-if="auth.state.loginBusy" :size="16" class="animate-spin" />
             <KeyRound v-else :size="16" />
-            登录
+          {{ t("auth.login") }}
           </button>
         </div>
       </form>
@@ -137,7 +139,7 @@ onMounted(loadUsers);
         </p>
         <button class="ml-auto inline-flex items-center gap-1.5 py-2 text-[11px] font-semibold text-black/38 hover:text-ink" @click="loadUsers">
           <RefreshCw :size="13" />
-          重新读取成员
+        {{ t("auth.reload") }}
         </button>
       </div>
     </section>

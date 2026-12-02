@@ -55,7 +55,7 @@ function activate(): void {
         v-else
         class="grid h-full w-full place-items-center bg-gradient-to-br from-[#d9ded7] to-[#ebece6] text-black/22"
       >
-        <span class="text-[11px] font-semibold">预览不可用</span>
+        <span class="text-[11px] font-semibold">{{ $t("media.previewUnavailable") }}</span>
       </div>
 
       <div class="absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-2.5">
@@ -77,7 +77,7 @@ function activate(): void {
           <Laptop v-if="media.storage_type === 'mac_local'" :size="11" />
           <HardDrive v-else :size="11" />
           <span class="truncate">
-            {{ media.storage_type === "mac_local" ? "电脑本地" : media.disk_name ?? "硬盘" }}
+            {{ media.storage_type === "mac_local" ? $t("viewer.localComputer") : media.disk_name ?? $t("common.storage") }}
           </span>
           <WifiOff v-if="!media.is_online" :size="10" />
         </span>
@@ -103,7 +103,7 @@ function activate(): void {
         v-if="!media.is_available"
         class="absolute inset-x-2 bottom-2 rounded-xl bg-black/55 px-2.5 py-1.5 text-[10px] font-medium text-white backdrop-blur"
       >
-        {{ media.is_online ? "原文件暂不可用" : "硬盘未连接 · 仅可查看缩略图" }}
+        {{ media.is_online ? $t("media.originalUnavailable") : $t("media.diskDisconnectedThumb") }}
       </div>
     </div>
   </button>

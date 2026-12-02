@@ -61,7 +61,7 @@ onBeforeUnmount(() => {
       >
         <button
           class="absolute right-4 top-4 z-10 grid h-10 w-10 place-items-center rounded-full bg-white/10 text-white backdrop-blur hover:bg-white/20"
-          aria-label="关闭预览"
+          :aria-label="$t('media.closePreview')"
           @click="close"
         >
           <X :size="20" />
@@ -95,16 +95,16 @@ onBeforeUnmount(() => {
                 v-if="failed"
                 class="absolute inset-0 grid place-items-center bg-black/85 p-6 text-center text-sm text-white/65"
               >
-                原文件读取失败，缩略图仍可从本地缓存访问。
+                {{ $t("media.originalUnavailable") }}
               </div>
             </div>
             <div v-else class="px-8 py-16 text-center text-white">
               <WifiOff :size="32" class="mx-auto text-white/42" />
               <p class="mt-4 font-semibold">
-                {{ media.is_online ? "原文件暂不可用" : `${media.disk_name ?? "移动硬盘"} 未连接` }}
+                {{ media.is_online ? $t("media.originalUnavailable") : `${media.disk_name ?? $t("viewer.mobileDisk")} · ${$t("common.notConnected")}` }}
               </p>
               <p class="mt-2 text-xs leading-relaxed text-white/42">
-                缩略图保留在电脑本地，重新接入对应硬盘后即可播放原文件。
+                {{ $t("media.thumbnailNotice") }}
               </p>
             </div>
           </div>
@@ -123,7 +123,7 @@ onBeforeUnmount(() => {
               </p>
               <p class="flex items-center gap-2.5 text-black/48">
                 <HardDrive :size="15" class="text-black/30" />
-                {{ media.storage_type === "mac_local" ? "电脑本地" : media.disk_name ?? "移动硬盘" }}
+                {{ media.storage_type === "mac_local" ? $t("viewer.localComputer") : media.disk_name ?? $t("viewer.mobileDisk") }}
               </p>
               <p class="flex items-center gap-2.5 text-black/48">
                 <MapPin :size="15" class="text-black/30" />
@@ -132,7 +132,7 @@ onBeforeUnmount(() => {
             </div>
             <div class="mt-5 border-t border-black/[0.06] pt-4">
               <p class="text-[10px] font-bold uppercase tracking-[0.12em] text-black/30">
-                文件大小
+                {{ $t("media.fileSize") }}
               </p>
               <p class="mt-1 text-base font-bold">{{ formatBytes(media.file_size) }}</p>
               <p class="mt-3 break-all font-mono text-[9px] leading-relaxed text-black/24">

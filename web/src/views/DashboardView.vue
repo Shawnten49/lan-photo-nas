@@ -9,6 +9,7 @@ import {
 } from "lucide-vue-next";
 import { computed, onMounted, ref } from "vue";
 import { RouterLink } from "vue-router";
+import { useI18n } from "vue-i18n";
 import { getApiErrorMessage } from "../api/client";
 import { getTimeline } from "../api/media";
 import type { MediaItem } from "../api/types";
@@ -20,20 +21,24 @@ import PageHeader from "../components/PageHeader.vue";
 import StatCard from "../components/StatCard.vue";
 import { useNasStore } from "../stores/nas";
 import { formatBytes, formatNumber } from "../utils/format";
+import { currentIntlLocale } from "../i18n";
 
 const store = useNasStore();
+const { t } = useI18n();
 const recent = ref<MediaItem[]>([]);
 const recentLoading = ref(false);
 const recentError = ref("");
 const registerOpen = ref(false);
 const preview = ref<MediaItem | null>(null);
 
-const totalDetail = computed(
-  () =>
-    `${formatNumber(store.state.stats.total_images)} 张照片 · ${formatNumber(store.state.stats.total_videos)} 段视频`,
+const totalDetail = computed(() =>
+  t("dashboard.totalDetail", {
+    photos: formatNumber(store.state.stats.total_images),
+    videos: formatNumber(store.state.stats.total_videos),
+  }),
 );
 const today = computed(() =>
-  new Intl.DateTimeFormat("zh-CN", {
+  new Intl.DateTimeFormat(currentIntlLocale(), {
     month: "long",
     day: "numeric",
     weekday: "long",
@@ -67,13 +72,13 @@ onMounted(refreshAll);
 <template>
   <div class="mx-auto max-w-[1540px] px-4 pb-16 pt-7 sm:px-7 sm:pt-9 lg:px-10 lg:pt-12">
     <PageHeader
-      eyebrow="Library overview"
-      title="你的照片，近在手边。"
-      :description="`${today} · 本地优先、冷热分层，所有缩略图始终可浏览。`"
+      :eyebrow="t('dashboard.eyebrow')"
+      :title="t('dashboard.title')"
+      :description="t('dashboard.description', { date: today })"
     >
       <button class="soft-button" :disabled="store.state.statsLoading" @click="refreshAll">
         <RefreshCw :size="15" :class="{ 'animate-spin': store.state.statsLoading }" />
-        刷新概览
+        {{ t("dashboard.refresh") }}
       </button>
     </PageHeader>
 
@@ -83,23 +88,23 @@ onMounted(refreshAll);
 
     <section class="mt-8 grid gap-3 sm:grid-cols-3">
       <StatCard
-        label="媒体总数"
+        :label="t('dashboard.totalMedia')"
         :value="formatNumber(store.state.stats.total_items)"
         :detail="totalDetail"
         :icon="Images"
         tone="ink"
       />
       <StatCard
-        label="电脑本地占用"
+        :label="t('dashboard.localUsage')"
         :value="formatBytes(store.state.stats.mac_local_bytes)"
-        :detail="`${formatNumber(store.state.stats.mac_local_count)} 个热存储文件`"
+        :detail="t('dashboard.localFiles', { count: formatNumber(store.state.stats.mac_local_count) })"
         :icon="Laptop"
         tone="sand"
       />
       <StatCard
-        label="硬盘冷归档"
+        :label="t('dashboard.coldArchive')"
         :value="formatBytes(store.state.stats.external_disk_bytes)"
-        :detail="`${formatNumber(store.state.stats.external_disk_count)} 个已归档文件`"
+        :detail="t('dashboard.archivedFiles', { count: formatNumber(store.state.stats.external_disk_count) })"
         :icon="HardDrive"
         tone="moss"
       />
@@ -119,16 +124,16 @@ onMounted(refreshAll);
           Storage flow
         </p>
         <h2 class="mt-5 text-2xl font-bold leading-tight tracking-[-0.035em]">
-          手机拍摄，<br />电脑整理，冷盘长期保存。
+          {{ t("dashboard.flowTitle") }}
         </h2>
         <p class="mt-3 text-xs leading-relaxed text-white/38">
-          原图迁移后可安全释放电脑空间，轻量缩略图仍保留在本地。
+          {{ t("dashboard.flowBody") }}
         </p>
         <RouterLink
           to="/gallery"
           class="mt-7 inline-flex items-center gap-2 rounded-full bg-[#cfe6d4] px-4 py-2.5 text-xs font-bold text-[#203a2c] transition hover:bg-white"
         >
-          打开时光轴
+          {{ t("dashboard.openTimeline") }}
           <ArrowRight :size="14" />
         </RouterLink>
       </aside>
@@ -137,14 +142,14 @@ onMounted(refreshAll);
     <section class="mt-10">
       <div class="flex items-end justify-between gap-4">
         <div>
-          <p class="text-[10px] font-bold uppercase tracking-[0.17em] text-moss-600">Recent moments</p>
-          <h2 class="mt-2 text-2xl font-bold tracking-[-0.035em] sm:text-3xl">最近入库</h2>
+          <p class="text-[10px] font-bold uppercase tracking-[0.17em] text-moss-600">{{ t("dashboard.recentEyebrow") }}</p>
+          <h2 class="mt-2 text-2xl font-bold tracking-[-0.035em] sm:text-3xl">{{ t("dashboard.recent") }}</h2>
         </div>
         <RouterLink
           to="/gallery"
           class="inline-flex items-center gap-1.5 text-xs font-semibold text-black/45 transition hover:text-ink"
         >
-          查看全部
+          {{ t("common.viewAll") }}
           <ArrowRight :size="13" />
         </RouterLink>
       </div>
@@ -174,17 +179,17 @@ onMounted(refreshAll);
           <ImageIcon :size="22" />
         </div>
         <p class="mt-4 text-sm font-semibold">
-          {{ recentError || "相册还是空的" }}
+          {{ recentError || t("dashboard.empty") }}
         </p>
         <p class="mt-1 text-xs text-black/35">
-          {{ recentError ? "请检查后端服务连接。" : "通过手机上传或关联历史目录开始整理照片。" }}
+          {{ recentError ? t("dashboard.checkBackend") : t("dashboard.startHint") }}
         </p>
         <RouterLink
           v-if="!recentError"
           to="/legacy"
           class="mt-5 inline-flex items-center gap-2 text-xs font-bold text-moss-700"
         >
-          关联历史相册
+          {{ t("dashboard.linkLegacy") }}
           <ArrowRight :size="13" />
         </RouterLink>
       </div>

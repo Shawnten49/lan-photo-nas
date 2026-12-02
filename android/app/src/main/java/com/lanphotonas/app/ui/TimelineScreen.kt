@@ -52,6 +52,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.lanphotonas.app.MainUiState
 import com.lanphotonas.app.network.ConnectionState
+import com.lanphotonas.app.i18n.AppLanguage
+import com.lanphotonas.app.i18n.LocalAppStrings
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -65,7 +67,18 @@ fun TimelineScreen(
     modeHeader: @Composable () -> Unit = {},
     alternateContent: @Composable () -> Unit = {},
 ) {
+    val strings = LocalAppStrings.current
     val groups = remember(state.timeline) { groupByLocalDate(state.timeline) }
+    val dateFormatter = remember(strings.language) {
+        DateTimeFormatter.ofPattern(
+            if (strings.language == AppLanguage.ZH) {
+                "yyyy年M月d日 EEEE"
+            } else {
+                "MMM d, yyyy EEE"
+            },
+            if (strings.language == AppLanguage.ZH) Locale.SIMPLIFIED_CHINESE else Locale.US,
+        )
+    }
     val connectionColor = when (state.connectionState) {
         is ConnectionState.Connected -> Color(0xFF38A169)
         is ConnectionState.Reconnecting -> Color(0xFFD69E2E)
@@ -73,9 +86,9 @@ fun TimelineScreen(
     }
     val connectionLabel = when (val connection = state.connectionState) {
         is ConnectionState.Connected ->
-            "已连接：${connection.endpoint.deviceName.ifBlank { "电脑服务端" }}"
+            strings.format("auth.connectedWith", "name" to connection.endpoint.deviceName)
         is ConnectionState.Reconnecting ->
-            if (state.discovering) "正在发现电脑服务端…" else "正在重连…"
+            if (state.discovering) strings["connection.discovering"] else strings["connection.reconnecting"]
         is ConnectionState.Disconnected -> connection.reason
     }
     var diskPrompt by remember { mutableStateOf<UnifiedMedia?>(null) }
@@ -117,12 +130,12 @@ fun TimelineScreen(
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text(
-                            "时光轴",
+                            strings["nav.timeline"],
                             style = MaterialTheme.typography.headlineLarge,
                             fontWeight = FontWeight.Bold,
                         )
                         Text(
-                            "${state.timeline.size} 项 · 手机与 NAS 合并视图",
+                            strings.format("gallery.itemCount", "count" to state.timeline.size),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -130,7 +143,7 @@ fun TimelineScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         SquareIconButton(
                             icon = Icons.Rounded.Refresh,
-                            description = "刷新并同步本地媒体",
+                            description = strings["common.refresh"],
                             enabled = !state.timelineLoading && !state.busy,
                             onClick = onRefresh,
                         )
@@ -181,7 +194,7 @@ fun TimelineScreen(
                                 )
                                 Text(
                                     state.activeServerUrl.ifBlank {
-                                        "正在自动寻找同一局域网中的电脑服务端"
+                                        strings["connection.searching"]
                                     },
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -191,7 +204,7 @@ fun TimelineScreen(
                             }
                             Icon(
                                 Icons.Rounded.Settings,
-                                contentDescription = "服务器连接设置",
+                                contentDescription = strings["nav.serverConnection"],
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
@@ -209,7 +222,7 @@ fun TimelineScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            "未找到电脑服务端？",
+                            strings["auth.serverNotFound"],
                             modifier = Modifier.weight(1f),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -219,14 +232,14 @@ fun TimelineScreen(
                                 onOpenServerConfig(ServerConfigMode.SCAN)
                             },
                         ) {
-                            Text("扫码连接")
+                            Text(strings["auth.scan"])
                         }
                         TextButton(
                             onClick = {
                                 onOpenServerConfig(ServerConfigMode.MANUAL)
                             },
                         ) {
-                            Text("手动输入地址")
+                            Text(strings["auth.manual"])
                         }
                     }
                 }
@@ -235,7 +248,7 @@ fun TimelineScreen(
                     Text(
                         state.progress?.let {
                             "${it.phase} ${it.processed}/${it.total} ${it.currentFileName.orEmpty()}"
-                        } ?: "正在处理…",
+                        } ?: strings["common.processing"],
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.bodySmall,
@@ -276,9 +289,9 @@ fun TimelineScreen(
                         modifier = Modifier.size(42.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Text("时光轴还是空的")
+                    Text(strings["gallery.noMedia"])
                     Text(
-                        "点击右上角同步按钮扫描手机相册，或连接电脑服务端。",
+                        strings["gallery.noMediaHint"],
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -298,17 +311,12 @@ fun TimelineScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Text(
-                            group.date.format(
-                                DateTimeFormatter.ofPattern(
-                                    "yyyy年M月d日 EEEE",
-                                    Locale.CHINA,
-                                ),
-                            ),
+                            group.date.format(dateFormatter),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                         )
                         Text(
-                            "${group.items.size} 项",
+                            strings.format("gallery.itemCount", "count" to group.items.size),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -346,16 +354,18 @@ fun TimelineScreen(
                     tint = MaterialTheme.colorScheme.error,
                 )
             },
-            title = { Text("移动硬盘未连接") },
+            title = { Text(strings["migration.noOnlineDisk"]) },
             text = {
                 Text(
-                    "该原图位于移动硬盘 [${media.diskName ?: "未知硬盘"}]，" +
-                        "请将硬盘接入电脑后查看。",
+                    strings.format(
+                        "viewer.diskOffline",
+                        "name" to (media.diskName ?: strings["common.unknown"]),
+                    ) + "\n" + strings["viewer.connectComputer"],
                 )
             },
             confirmButton = {
                 TextButton(onClick = { diskPrompt = null }) {
-                    Text("知道了")
+                    Text(strings["common.done"])
                 }
             },
         )
@@ -386,6 +396,7 @@ private fun TimelineMediaCard(
     media: UnifiedMedia,
     onClick: () -> Unit,
 ) {
+    val strings = LocalAppStrings.current
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -413,7 +424,7 @@ private fun TimelineMediaCard(
                 ) {
                     Icon(
                         Icons.Rounded.PlayArrow,
-                        contentDescription = "视频",
+                        contentDescription = strings["common.video"],
                         tint = Color.White,
                     )
                 }

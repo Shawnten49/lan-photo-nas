@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { KeyRound, LoaderCircle, Plus, RefreshCw, ShieldCheck, UserPlus, Users } from "lucide-vue-next";
 import { onMounted, reactive, ref } from "vue";
+import { useI18n } from "vue-i18n";
 import {
   createFamilyUser,
   listFamilyUsers,
@@ -13,6 +14,7 @@ import { useToast } from "../composables/useToast";
 import { useAuthStore } from "../stores/auth";
 
 const auth = useAuthStore();
+const { t } = useI18n();
 const toast = useToast();
 const users = ref<FamilyUser[]>([]);
 const loading = ref(false);
@@ -51,7 +53,10 @@ async function createUser(): Promise<void> {
       display_name: form.displayName.trim(),
       password: form.pin,
     });
-    toast.success("家庭成员已创建", `${form.displayName} 现在可以登录手机端。`);
+    toast.success(
+      t("members.created"),
+      t("members.createdBody", { name: form.displayName }),
+    );
     form.username = "";
     form.displayName = "";
     form.pin = "";
@@ -74,7 +79,7 @@ async function resetPassword(): Promise<void> {
   error.value = "";
   try {
     await resetFamilyPassword(resetUserId.value, resetPin.value);
-    toast.success("PIN 已重置", "该成员可使用新 PIN 重新登录。");
+    toast.success(t("members.pinReset"), t("members.pinResetBody"));
     resetUserId.value = null;
     resetPin.value = "";
   } catch (cause) {
@@ -90,19 +95,19 @@ onMounted(loadUsers);
 <template>
   <div class="mx-auto max-w-[1320px] px-4 pb-16 pt-7 sm:px-7 sm:pt-9 lg:px-10 lg:pt-12">
     <PageHeader
-      eyebrow="Family access"
-      title="家庭成员"
-      description="成员英文标识会同时用于电脑热存储和移动硬盘目录。跨成员共享原图但各自拥有独立索引。"
+      :eyebrow="t('members.eyebrow')"
+      :title="t('members.title')"
+      :description="t('members.description')"
     >
       <button class="soft-button" :disabled="loading" @click="loadUsers">
         <RefreshCw :size="15" :class="{ 'animate-spin': loading }" />
-        刷新成员
+        {{ t("members.refresh") }}
       </button>
     </PageHeader>
 
     <div v-if="!auth.state.user?.is_admin" class="panel mt-8 p-8 text-center">
       <ShieldCheck :size="30" class="mx-auto text-black/20" />
-      <p class="mt-4 text-sm font-semibold">仅管理员可以维护家庭成员</p>
+      <p class="mt-4 text-sm font-semibold">{{ t("members.adminOnly") }}</p>
     </div>
 
     <template v-else>
@@ -113,13 +118,13 @@ onMounted(loadUsers);
               <UserPlus :size="19" />
             </div>
             <div>
-              <h2 class="text-lg font-bold">新建成员</h2>
-              <p class="mt-1 text-xs text-black/38">英文标识创建后不建议修改</p>
+              <h2 class="text-lg font-bold">{{ t("members.create") }}</h2>
+              <p class="mt-1 text-xs text-black/38">{{ t("members.usernameHint") }}</p>
             </div>
           </div>
 
           <label class="mt-6 block">
-            <span class="text-xs font-semibold text-black/55">英文标识</span>
+            <span class="text-xs font-semibold text-black/55">{{ t("members.username") }}</span>
             <input
               v-model="form.username"
               class="form-input mt-2 font-mono"
@@ -130,17 +135,17 @@ onMounted(loadUsers);
             />
           </label>
           <label class="mt-4 block">
-            <span class="text-xs font-semibold text-black/55">显示昵称</span>
+            <span class="text-xs font-semibold text-black/55">{{ t("members.displayName") }}</span>
             <input
               v-model="form.displayName"
               class="form-input mt-2"
-              placeholder="老婆"
+              :placeholder="t('members.displayPlaceholder')"
               maxlength="128"
               required
             />
           </label>
           <label class="mt-4 block">
-            <span class="text-xs font-semibold text-black/55">初始 PIN</span>
+            <span class="text-xs font-semibold text-black/55">{{ t("members.initialPin") }}</span>
             <input
               v-model="form.pin"
               class="form-input mt-2 tracking-[0.2em]"
@@ -148,7 +153,7 @@ onMounted(loadUsers);
               inputmode="numeric"
               minlength="4"
               maxlength="64"
-              placeholder="至少 4 位"
+              :placeholder="t('members.pinPlaceholder')"
               required
             />
           </label>
@@ -159,18 +164,18 @@ onMounted(loadUsers);
           <button class="primary-button mt-5 w-full" :disabled="saving" type="submit">
             <LoaderCircle v-if="saving" :size="16" class="animate-spin" />
             <Plus v-else :size="16" />
-            创建家庭成员
+            {{ t("members.createAction") }}
           </button>
         </form>
 
         <section class="panel overflow-hidden">
           <div class="flex items-center justify-between border-b border-black/[0.06] px-5 py-4">
             <div>
-              <h2 class="text-sm font-bold">成员列表</h2>
-              <p class="mt-0.5 text-xs text-black/38">每个成员拥有独立时间轴与归档规则</p>
+              <h2 class="text-sm font-bold">{{ t("members.list") }}</h2>
+              <p class="mt-0.5 text-xs text-black/38">{{ t("members.listHint") }}</p>
             </div>
             <span class="rounded-full bg-black/[0.04] px-3 py-1.5 text-[10px] font-bold text-black/40">
-              {{ users.length }} 人
+              {{ t("members.count", { count: users.length }) }}
             </span>
           </div>
 
@@ -190,18 +195,18 @@ onMounted(loadUsers);
                 v-if="user.id === auth.state.user.id"
                 class="rounded-full bg-moss-50 px-2.5 py-1 text-[9px] font-bold text-moss-700"
               >
-                当前账号
+                {{ t("members.current") }}
               </span>
               <button class="soft-button !px-3 !py-2" @click="startReset(user)">
                 <KeyRound :size="14" />
-                重置 PIN
+                {{ t("members.resetPin") }}
               </button>
             </article>
           </div>
           <div v-else class="grid min-h-48 place-items-center text-center">
             <div>
               <Users :size="28" class="mx-auto text-black/20" />
-              <p class="mt-3 text-sm text-black/38">暂无家庭成员</p>
+              <p class="mt-3 text-sm text-black/38">{{ t("members.empty") }}</p>
             </div>
           </div>
         </section>
@@ -213,8 +218,8 @@ onMounted(loadUsers);
         @click.self="resetUserId = null"
       >
         <form class="w-full max-w-sm rounded-[28px] bg-[#f8f9f5] p-6 shadow-float" @submit.prevent="resetPassword">
-          <h2 class="text-xl font-bold">重置成员 PIN</h2>
-          <p class="mt-1 text-xs text-black/40">旧 Token 仍保持有效，仅更新后续登录凭据。</p>
+          <h2 class="text-xl font-bold">{{ t("members.resetTitle") }}</h2>
+          <p class="mt-1 text-xs text-black/40">{{ t("members.resetHint") }}</p>
           <input
             v-model="resetPin"
             class="form-input mt-5 tracking-[0.2em]"
@@ -222,15 +227,15 @@ onMounted(loadUsers);
             inputmode="numeric"
             minlength="4"
             maxlength="64"
-            placeholder="输入新 PIN"
+            :placeholder="t('members.newPinPlaceholder')"
             autofocus
             required
           />
           <div class="mt-5 flex justify-end gap-2">
-            <button type="button" class="soft-button" @click="resetUserId = null">取消</button>
+            <button type="button" class="soft-button" @click="resetUserId = null">{{ t("common.cancel") }}</button>
             <button type="submit" class="primary-button" :disabled="saving || resetPin.length < 4">
               <LoaderCircle v-if="saving" :size="15" class="animate-spin" />
-              确认重置
+              {{ t("members.confirmReset") }}
             </button>
           </div>
         </form>

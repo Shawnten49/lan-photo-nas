@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import com.lanphotonas.app.MainUiState
 import com.lanphotonas.app.network.AuthUser
 import com.lanphotonas.app.network.ConnectionState
+import com.lanphotonas.app.i18n.LocalAppStrings
 
 @Composable
 fun LoginScreen(
@@ -55,6 +56,7 @@ fun LoginScreen(
     onLogin: (String, String) -> Unit,
     onOpenServerConfig: (ServerConfigMode) -> Unit,
 ) {
+    val strings = LocalAppStrings.current
     var selectedUser by remember { mutableStateOf<AuthUser?>(null) }
     var pin by remember { mutableStateOf("") }
 
@@ -105,7 +107,7 @@ fun LoginScreen(
                 fontWeight = FontWeight.Bold,
             )
             Text(
-                "选择家庭成员后输入 PIN",
+                strings["auth.subtitle"],
                 modifier = Modifier.padding(top = 6.dp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium,
@@ -120,13 +122,14 @@ fun LoginScreen(
             ) {
                 Column(Modifier.padding(20.dp)) {
                     Text(
-                        connectedDeviceName?.let { "已连接：$it" }
-                            ?: "电脑服务端",
+                        connectedDeviceName?.let {
+                            strings.format("auth.connectedWith", "name" to it)
+                        } ?: strings["auth.computerService"],
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        state.activeServerUrl.ifBlank { "等待局域网发现或手动输入地址" },
+                        state.activeServerUrl.ifBlank { strings["auth.serverWaiting"] },
                         modifier = Modifier.padding(top = 5.dp),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -135,7 +138,7 @@ fun LoginScreen(
                     )
                     Text(
                         when (val connection = state.connectionState) {
-                            is ConnectionState.Connected -> "HTTP 连接正常"
+                            is ConnectionState.Connected -> strings["auth.httpOk"]
                             is ConnectionState.Reconnecting -> connection.reason
                             is ConnectionState.Disconnected -> connection.reason
                         },
@@ -154,7 +157,7 @@ fun LoginScreen(
                             .fillMaxWidth()
                             .padding(top = 10.dp),
                     ) {
-                        Text("扫码或手动连接电脑")
+                        Text(strings["auth.scanOrManual"])
                     }
                     if (
                         state.showConnectionFallback ||
@@ -167,7 +170,7 @@ fun LoginScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                "未找到电脑服务端？",
+                                strings["auth.serverNotFound"],
                                 modifier = Modifier.weight(1f),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -175,12 +178,12 @@ fun LoginScreen(
                             TextButton(
                                 onClick = { onOpenServerConfig(ServerConfigMode.SCAN) },
                             ) {
-                                Text("扫码连接")
+                                Text(strings["auth.scan"])
                             }
                             TextButton(
                                 onClick = { onOpenServerConfig(ServerConfigMode.MANUAL) },
                             ) {
-                                Text("手动输入")
+                                Text(strings["auth.manual"])
                             }
                         }
                     }
@@ -200,7 +203,7 @@ fun LoginScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            "家庭成员",
+                    strings["auth.familyMembers"],
                             modifier = Modifier.weight(1f),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
@@ -210,7 +213,7 @@ fun LoginScreen(
                                 state.activeServerUrl.isNotBlank(),
                             onClick = onReloadUsers,
                         ) {
-                            Text("刷新")
+                Text(strings["common.refresh"])
                         }
                     }
 
@@ -225,7 +228,7 @@ fun LoginScreen(
                         }
                     } else if (state.authUsers.isEmpty()) {
                         Text(
-                            state.authError.ifBlank { "尚无可登录成员" },
+                    state.authError.ifBlank { strings["auth.noMembers"] },
                             modifier = Modifier.padding(vertical = 28.dp),
                             color = MaterialTheme.colorScheme.error,
                             style = MaterialTheme.typography.bodySmall,
@@ -315,7 +318,13 @@ fun LoginScreen(
                             .padding(top = 18.dp),
                         enabled = selectedUser != null,
                         singleLine = true,
-                        label = { Text(selectedUser?.let { "${it.displayName} 的 PIN" } ?: "请选择成员") },
+                label = {
+                    Text(
+                        selectedUser?.let {
+                            strings.format("auth.enterPin", "name" to it.displayName)
+                        } ?: strings["auth.selectMember"],
+                    )
+                },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                     )
                     Button(
@@ -338,7 +347,7 @@ fun LoginScreen(
                         } else {
                             Icon(Icons.Rounded.Person, contentDescription = null)
                             Spacer(Modifier.width(8.dp))
-                            Text("登录并进入相册")
+                Text(strings["auth.loginEnter"])
                         }
                     }
                 }

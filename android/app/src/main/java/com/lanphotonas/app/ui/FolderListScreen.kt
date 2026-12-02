@@ -43,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.lanphotonas.app.network.MediaFolderDto
+import com.lanphotonas.app.i18n.LocalAppStrings
 
 @Composable
 fun FolderListScreen(
@@ -59,6 +60,7 @@ fun FolderListScreen(
         applyImmediately: Boolean,
     ) -> Unit,
 ) {
+    val strings = LocalAppStrings.current
     var showCreateRule by remember { mutableStateOf(false) }
     LazyVerticalGrid(
         columns = GridCells.Fixed(2),
@@ -76,19 +78,19 @@ fun FolderListScreen(
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(
-                        "归档文件夹",
+            strings["nav.folders"],
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        "${folders.size} 个事件或月份目录",
+            strings.format("gallery.folderCount", "count" to folders.size),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
                 OutlinedButton(onClick = { showCreateRule = true }) {
                     Icon(Icons.Rounded.Add, contentDescription = null)
-                    Text("新建归档")
+            Text(strings["rules.create"])
                 }
             }
         }
@@ -119,9 +121,9 @@ fun FolderListScreen(
                         .padding(vertical = 84.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text("尚无归档文件夹")
+            Text(strings["gallery.noFolders"])
                     Text(
-                        "上传媒体或创建日期事件规则后会显示在这里。",
+            strings["gallery.noFoldersHint"],
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -158,6 +160,7 @@ private fun FolderCard(
     baseUrl: String,
     onClick: () -> Unit,
 ) {
+    val strings = LocalAppStrings.current
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -187,7 +190,7 @@ private fun FolderCard(
                     .padding(horizontal = 8.dp, vertical = 4.dp),
             ) {
                 Text(
-                    "${folder.mediaCount} 项",
+                    strings.format("gallery.itemCount", "count" to folder.mediaCount),
                     color = Color.White,
                     style = MaterialTheme.typography.labelSmall,
                 )
@@ -221,7 +224,7 @@ private fun FolderCard(
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
-                "${formatBytes(folder.totalSize)} · ${storageLabel(folder)}",
+                "${formatBytes(folder.totalSize)} · ${storageLabel(folder, strings)}",
                 maxLines = 1,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -235,9 +238,12 @@ private fun absoluteFolderCoverUrl(baseUrl: String, path: String): String {
     return "${baseUrl.trimEnd('/')}/${path.trimStart('/')}"
 }
 
-private fun storageLabel(folder: MediaFolderDto): String = when (folder.storageLocation) {
-    "mac_local" -> "电脑本地"
-    "external_disk" -> "移动硬盘"
-    else -> "混合存储"
+private fun storageLabel(
+    folder: MediaFolderDto,
+    strings: com.lanphotonas.app.i18n.AppStrings,
+): String = when (folder.storageLocation) {
+    "mac_local" -> strings["viewer.localComputer"]
+    "external_disk" -> strings["viewer.mobileDisk"]
+    else -> strings["gallery.mixed"]
 }
 

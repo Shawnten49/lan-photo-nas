@@ -4,6 +4,10 @@ import { RouterView, useRouter } from "vue-router";
 import LicenseModal from "./components/LicenseModal.vue";
 import SidebarNav from "./components/SidebarNav.vue";
 import ToastHost from "./components/ToastHost.vue";
+import {
+  applyDocumentLocale,
+  i18n,
+} from "./i18n";
 import { useAuthStore } from "./stores/auth";
 import { useLicenseStore } from "./stores/license";
 
@@ -31,6 +35,14 @@ watch(
   },
   { immediate: true },
 );
+
+watch(i18n.global.locale, () => {
+  applyDocumentLocale();
+  const titleKey = String(
+    router.currentRoute.value.meta.titleKey ?? "nav.dashboard",
+  );
+  document.title = `${i18n.global.t(titleKey)} · LanPhotoNAS`;
+});
 
 // Register before child views mount so their first API call can never race
 // ahead of the global 401/402 handling.

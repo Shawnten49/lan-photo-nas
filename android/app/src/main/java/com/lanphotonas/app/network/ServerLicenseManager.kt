@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import com.lanphotonas.app.i18n.RuntimeI18n
 
 data class ServerLicenseUiState(
     val status: ServerLicenseStatus = ServerLicenseStatus(),
@@ -38,7 +39,7 @@ class ServerLicenseManager(
         } catch (error: Exception) {
             _state.value = _state.value.copy(
                 loading = false,
-                error = error.message ?: "授权状态读取失败",
+                error = error.message ?: RuntimeI18n.get("server.licenseFailed"),
             )
         }
     }

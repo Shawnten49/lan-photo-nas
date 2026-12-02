@@ -27,6 +27,7 @@ from .app_paths import (
     get_resource_path,
     get_user_data_dir,
 )
+from .i18n import Translator
 
 
 logger = logging.getLogger(__name__)
@@ -96,13 +97,14 @@ class SingleInstanceLock:
 
 
 def main() -> int:
+    translator = Translator()
     try:
         data_dir = get_user_data_dir()
     except StorageConfigurationError as exc:
-        show_native_error(str(exc))
+        show_native_error(str(exc), translator)
         return 1
 
-    configure_logging(data_dir)
+    configure_logging(data_dir, translator)
     config_dir = get_app_config_dir()
     runtime_file = config_dir / RUNTIME_FILE_NAME
     instance_lock = SingleInstanceLock(config_dir / INSTANCE_LOCK_NAME)
@@ -114,7 +116,7 @@ def main() -> int:
     server: DesktopUvicornServer | None = None
     server_thread: threading.Thread | None = None
     try:
-        port = choose_available_port(_preferred_port())
+        port = choose_available_port(_preferred_port(), translator)
         os.environ["LANPHOTO_PORT"] = str(port)
         write_runtime_file(runtime_file, port)
 
@@ -142,13 +144,14 @@ def main() -> int:
         server_thread.start()
 
         if not started.wait(timeout=20):
-            raise RuntimeError("后台服务启动超时，请查看日志")
+            raise RuntimeError(translator.get("desktop.startingTimeout"))
         logger.info("LanPhotoNAS desktop server started on port %s", port)
 
         tray_icon = build_tray_icon(
             port=port,
             data_dir=data_dir,
             server=server,
+            translator=translator,
         )
         monitor = threading.Thread(
             target=monitor_server,
@@ -157,11 +160,14 @@ def main() -> int:
             daemon=True,
         )
         monitor.start()
-        tray_icon.run(setup=setup_tray_icon)
+        tray_icon.run(setup=lambda icon: setup_tray_icon(icon, translator))
         return 0
     except Exception as exc:
         logger.exception("LanPhotoNAS desktop startup failed")
-        show_native_error(f"LanPhotoNAS 启动失败：{exc}")
+        show_native_error(
+            translator.get("desktop.startFailed", error=str(exc)),
+            translator,
+        )
         return 1
     finally:
         if server is not None:
@@ -177,6 +183,7 @@ def build_tray_icon(
     port: int,
     data_dir: Path,
     server: DesktopUvicornServer,
+    translator: Translator,
 ) -> pystray.Icon:
     base_url = f"http://127.0.0.1:{port}"
 
@@ -193,18 +200,64 @@ def build_tray_icon(
         server.should_exit = True
         icon.stop()
 
-    menu = pystray.Menu(
-        pystray.MenuItem(
-            f"状态：运行中 (端口 {port})",
-            None,
-            enabled=False,
-        ),
-        pystray.MenuItem("打开 Web 管理后台", open_admin, default=True),
-        pystray.MenuItem("查看手机连接二维码", open_qr),
-        pystray.Menu.SEPARATOR,
-        pystray.MenuItem("打开本地数据文件夹", open_data),
-        pystray.MenuItem("退出 LanPhotoNAS", exit_app),
-    )
+    def show_about(_icon: pystray.Icon, _item: pystray.MenuItem) -> None:
+        show_native_message(
+            translator.get("desktop.about"),
+            translator.get(
+                "desktop.aboutBody",
+                name=APP_NAME,
+                version="LanPhotoNAS",
+            ),
+        )
+
+    def set_language(language: str):
+        def callback(icon: pystray.Icon, _item: pystray.MenuItem) -> None:
+            translator.set_language(language)
+            icon.menu = build_menu()
+            icon.update_menu()
+        return callback
+
+    def build_menu() -> pystray.Menu:
+        return pystray.Menu(
+            pystray.MenuItem(
+                translator.get("desktop.status", port=port),
+                None,
+                enabled=False,
+            ),
+            pystray.MenuItem(
+                translator.get("desktop.openWeb"),
+                open_admin,
+                default=True,
+            ),
+            pystray.MenuItem(translator.get("desktop.qr"), open_qr),
+            pystray.MenuItem(
+                translator.get("desktop.preferences"),
+                open_admin,
+            ),
+            pystray.MenuItem(translator.get("desktop.about"), show_about),
+            pystray.MenuItem(
+                translator.get("desktop.language"),
+                pystray.Menu(
+                    pystray.MenuItem(
+                        "简体中文",
+                        set_language("zh"),
+                        checked=lambda _item: translator.language == "zh",
+                        radio=True,
+                    ),
+                    pystray.MenuItem(
+                        "English",
+                        set_language("en"),
+                        checked=lambda _item: translator.language == "en",
+                        radio=True,
+                    ),
+                ),
+            ),
+            pystray.Menu.SEPARATOR,
+            pystray.MenuItem(translator.get("desktop.openData"), open_data),
+            pystray.MenuItem(translator.get("desktop.quit"), exit_app),
+        )
+
+    menu = build_menu()
     tray_icon_source: Image.Image
     tray_icon_path = get_resource_path("assets/LanPhotoNAS.ico")
     if tray_icon_path.is_file():
@@ -251,13 +304,18 @@ def mark_macos_template_icon(icon: pystray.Icon) -> None:
         set_template(True)
 
 
-def setup_tray_icon(icon: pystray.Icon) -> None:
+def setup_tray_icon(
+    icon: pystray.Icon,
+    translator: Translator | None = None,
+) -> None:
     icon.visible = True
     mark_macos_template_icon(icon)
-    logger.info("Desktop tray icon is visible")
+    logger.info(
+        (translator or Translator()).get("desktop.trayVisible")
+    )
 
 
-def configure_logging(data_dir: Path) -> None:
+def configure_logging(data_dir: Path, translator: Translator) -> None:
     log_dir = data_dir / "logs"
     log_dir.mkdir(parents=True, exist_ok=True)
     log_path = log_dir / "app.log"
@@ -284,7 +342,7 @@ def configure_logging(data_dir: Path) -> None:
         sys.stdout = LogStream(logger, "stdout")
     if sys.stderr is None or getattr(sys, "frozen", False):
         sys.stderr = LogStream(logger, "stderr")
-    logger.info("Logging to %s", log_path)
+    logger.info(translator.get("desktop.logging", path=log_path))
 
 
 class LogStream:
@@ -304,7 +362,7 @@ class LogStream:
         return False
 
 
-def choose_available_port(preferred: int) -> int:
+def choose_available_port(preferred: int, translator: Translator) -> int:
     for port in range(preferred, min(preferred + 20, 65536)):
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
             probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -313,7 +371,13 @@ def choose_available_port(preferred: int) -> int:
             except OSError:
                 continue
         return port
-    raise RuntimeError(f"端口 {preferred} 至 {preferred + 19} 均被占用")
+    raise RuntimeError(
+        translator.get(
+            "desktop.portUnavailable",
+            start=preferred,
+            end=preferred + 19,
+        )
+    )
 
 
 def _preferred_port() -> int:
@@ -372,8 +436,20 @@ def open_folder(path: Path) -> None:
         subprocess.Popen(["xdg-open", str(path)])
 
 
-def show_native_error(message: str) -> None:
+def show_native_error(
+    message: str,
+    translator: Translator | None = None,
+) -> None:
     logger.error(message)
+    show_native_message(APP_NAME, message, error=True)
+
+
+def show_native_message(
+    title: str,
+    message: str,
+    *,
+    error: bool = False,
+) -> None:
     try:
         if sys.platform == "darwin":
             escaped = message.replace("\\", "\\\\").replace('"', '\\"')
@@ -381,14 +457,19 @@ def show_native_error(message: str) -> None:
                 [
                     "osascript",
                     "-e",
-                    f'display alert "LanPhotoNAS" message "{escaped}"',
+                    f'display alert "{title}" message "{escaped}"',
                 ],
                 check=False,
             )
         elif sys.platform.startswith("win"):
-            ctypes.windll.user32.MessageBoxW(0, message, APP_NAME, 0x10)
+            ctypes.windll.user32.MessageBoxW(
+                0,
+                message,
+                title,
+                0x10 if error else 0x40,
+            )
     except Exception:
-        logger.exception("Could not show native error dialog")
+        logger.exception("Could not show native message dialog")
 
 
 def monitor_server(

@@ -3,6 +3,7 @@ package com.lanphotonas.app
 import android.content.Context
 import android.net.Uri
 import android.net.nsd.NsdManager
+import com.lanphotonas.app.i18n.RuntimeI18n
 import android.net.nsd.NsdServiceInfo
 import android.os.Handler
 import android.os.Looper
@@ -116,7 +117,7 @@ class NsdDiscoveryHelper(
                 if (isCurrent(activeGeneration)) {
                     finishWithError(
                         activeGeneration,
-                        "无法启动局域网服务发现（错误 $errorCode）",
+                        RuntimeI18n.format("nsd.startFailed", "code" to errorCode),
                     )
                 }
             }
@@ -132,7 +133,7 @@ class NsdDiscoveryHelper(
                 if (isCurrent(activeGeneration)) {
                     finishWithError(
                         activeGeneration,
-                        "局域网服务发现超时",
+                        RuntimeI18n.get("nsd.timeout"),
                     )
                 }
             }.also {
@@ -150,7 +151,10 @@ class NsdDiscoveryHelper(
         } catch (error: RuntimeException) {
             finishWithError(
                 activeGeneration,
-                "NSD 启动失败：${error.message ?: error.javaClass.simpleName}",
+                        RuntimeI18n.format(
+                            "nsd.startupException",
+                            "error" to (error.message ?: error.javaClass.simpleName),
+                        ),
             )
         }
     }
@@ -170,7 +174,11 @@ class NsdDiscoveryHelper(
                     ) {
                         if (isCurrent(activeGeneration)) {
                             _errors.tryEmit(
-                                "无法解析 ${failedServiceInfo.serviceName}（错误 $errorCode）",
+                                RuntimeI18n.format(
+                                    "nsd.resolveFailed",
+                                    "name" to failedServiceInfo.serviceName,
+                                    "code" to errorCode,
+                                ),
                             )
                         }
                     }
@@ -180,7 +188,10 @@ class NsdDiscoveryHelper(
                         val endpoint = buildEndpoint(resolvedInfo)
                         if (endpoint == null) {
                             _errors.tryEmit(
-                                "${resolvedInfo.serviceName} 未提供可用的局域网地址",
+                                    RuntimeI18n.format(
+                                        "nsd.noAddress",
+                                        "name" to resolvedInfo.serviceName,
+                                    ),
                             )
                             return
                         }
@@ -194,7 +205,12 @@ class NsdDiscoveryHelper(
             )
         } catch (error: RuntimeException) {
             if (isCurrent(activeGeneration)) {
-                _errors.tryEmit("解析 NSD 服务失败：${error.message.orEmpty()}")
+                _errors.tryEmit(
+                    RuntimeI18n.format(
+                        "nsd.parseFailed",
+                        "error" to error.message.orEmpty(),
+                    ),
+                )
             }
         }
     }
@@ -227,7 +243,12 @@ class NsdDiscoveryHelper(
                 } catch (_: IllegalArgumentException) {
                     // Already stopped by the framework.
                 } catch (error: RuntimeException) {
-                    _errors.tryEmit("停止 NSD 失败：${error.message.orEmpty()}")
+                    _errors.tryEmit(
+                        RuntimeI18n.format(
+                            "nsd.stopFailed",
+                            "error" to error.message.orEmpty(),
+                        ),
+                    )
                 }
             }
         } finally {
@@ -286,8 +307,8 @@ class NsdDiscoveryHelper(
             defaultPort: Int = 8000,
         ): Endpoint {
             val raw = hostOrUrl.trim()
-            require(raw.isNotEmpty()) { "服务器地址不能为空" }
-            require(defaultPort in 1..65535) { "端口必须在 1..65535 范围内" }
+        require(raw.isNotEmpty()) { RuntimeI18n.get("nsd.addressRequired") }
+        require(defaultPort in 1..65535) { RuntimeI18n.get("nsd.invalidPort") }
 
             val normalized = when {
                 raw.startsWith("http://", ignoreCase = true) ||
@@ -298,21 +319,21 @@ class NsdDiscoveryHelper(
             val uri = Uri.parse(normalized)
             val scheme = uri.scheme?.lowercase() ?: "http"
             require(scheme == "http" || scheme == "https") {
-                "只支持 HTTP/HTTPS 局域网地址"
+                RuntimeI18n.get("nsd.httpOnly")
             }
             val host = uri.host?.takeIf { it.isNotBlank() }
-                ?: throw IllegalArgumentException("服务器地址缺少主机")
+            ?: throw IllegalArgumentException(RuntimeI18n.get("nsd.hostRequired"))
             require(isLanHost(host)) {
-                "手动服务器必须是局域网私有 IP 或 .local 主机名"
+            RuntimeI18n.get("nsd.privateOnly")
             }
             val port = if (uri.port == -1) defaultPort else uri.port
-            require(port in 1..65535) { "端口必须在 1..65535 范围内" }
+        require(port in 1..65535) { RuntimeI18n.get("nsd.invalidPort") }
 
             val displayHost = formatHostForUrl(host)
             return Endpoint(
                 id = "manual",
                 serviceName = "manual",
-                deviceName = "手动服务器",
+                deviceName = RuntimeI18n.get("nsd.manualServer"),
                 hostAddress = host,
                 port = port,
                 baseUrl = "$scheme://$displayHost:$port",

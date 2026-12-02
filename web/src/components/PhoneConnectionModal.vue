@@ -10,6 +10,7 @@ import {
 } from "lucide-vue-next";
 import QrcodeVue from "qrcode.vue";
 import { computed, ref, watch } from "vue";
+import { useI18n } from "vue-i18n";
 import { getApiErrorMessage } from "../api/client";
 import { getNetworkInfo } from "../api/system";
 import type { NetworkInfo } from "../api/types";
@@ -17,6 +18,7 @@ import type { NetworkInfo } from "../api/types";
 const props = defineProps<{
   open: boolean;
 }>();
+const { t } = useI18n();
 
 const emit = defineEmits<{
   close: [];
@@ -41,7 +43,7 @@ const qrPayload = computed(() => {
 const endpointLabel = computed(() =>
   selectedIp.value && info.value
     ? `${selectedIp.value}:${info.value.port}`
-    : "未获取到可用地址",
+    : t("phone.noEndpoint"),
 );
 const isWindows = computed(() => info.value?.os_type === "windows");
 
@@ -69,7 +71,7 @@ async function copyEndpoint(): Promise<void> {
       copied.value = false;
     }, 1_500);
   } catch {
-    error.value = "复制失败，请手动记录地址";
+    error.value = t("phone.copyFailed");
   }
 }
 
@@ -96,15 +98,15 @@ watch(
                 <Smartphone :size="21" />
               </div>
               <div>
-                <h2 class="text-xl font-bold tracking-tight">连接手机 App</h2>
+                <h2 class="text-xl font-bold tracking-tight">{{ t("phone.title") }}</h2>
                 <p class="mt-1 text-xs text-black/42">
-                  选择电脑当前网卡的局域网地址，再使用 Android App 扫码绑定。
+                  {{ t("phone.description") }}
                 </p>
               </div>
             </div>
             <button
               class="rounded-full p-2 text-black/35 hover:bg-black/5"
-              aria-label="关闭"
+              :aria-label="t('common.close')"
               @click="emit('close')"
             >
               <X :size="18" />
@@ -115,7 +117,7 @@ watch(
             <div v-if="loading" class="grid min-h-72 place-items-center">
               <div class="text-center">
                 <LoaderCircle :size="26" class="mx-auto animate-spin text-moss-600" />
-                <p class="mt-3 text-xs text-black/38">正在读取电脑局域网地址…</p>
+                <p class="mt-3 text-xs text-black/38">{{ t("phone.reading") }}</p>
               </div>
             </div>
 
@@ -123,7 +125,7 @@ watch(
               <label v-if="info.ips.length" class="block">
                 <span class="flex items-center gap-2 text-xs font-semibold text-black/54">
                   <Wifi :size="14" />
-                  局域网网卡
+                  {{ t("phone.networkInterface") }}
                 </span>
                 <select v-model="selectedIp" class="form-input mt-2 font-mono !text-[12px]">
                   <option v-for="ip in info.ips" :key="ip" :value="ip">{{ ip }}</option>
@@ -142,10 +144,10 @@ watch(
                 <div class="mt-4 text-center">
                   <p class="font-mono text-lg font-bold tracking-tight">{{ endpointLabel }}</p>
                   <p class="mt-1 text-[11px] text-black/36">
-                    {{ info.device_name }} · 使用 LanPhotoNAS Android App 扫码
+                    {{ t("phone.scanHint", { name: info.device_name }) }}
                   </p>
                   <p class="mt-1 break-all text-[10px] text-black/30">
-                    数据目录：<span class="font-mono">{{ info.default_storage_path }}</span>
+                    {{ t("phone.dataDirectory", { path: info.default_storage_path }) }}
                   </p>
                 </div>
                 <button
@@ -154,21 +156,21 @@ watch(
                 >
                   <Check v-if="copied" :size="13" />
                   <Copy v-else :size="13" />
-                  {{ copied ? "已复制" : "复制 IP:端口" }}
+                  {{ copied ? t("common.copied") : t("phone.copyEndpoint") }}
                 </button>
                 <p
                   v-if="isWindows"
                   class="mt-4 rounded-xl bg-sky-50 px-3 py-2 text-[10px] leading-relaxed text-sky-800"
                 >
-                  提示：若手机无法扫码连接，请在 Windows 防火墙弹窗中勾选允许“专用网络”访问
+                  {{ t("phone.windowsFirewall") }}
                 </p>
               </div>
 
               <div v-else class="mt-5 rounded-2xl border border-dashed border-black/10 bg-white p-8 text-center">
                 <Wifi :size="26" class="mx-auto text-black/22" />
-                <p class="mt-3 text-sm font-semibold">没有检测到活跃的局域网 IPv4 地址</p>
+                <p class="mt-3 text-sm font-semibold">{{ t("phone.noIp") }}</p>
                 <p class="mt-1 text-xs leading-relaxed text-black/36">
-                  请连接 Wi-Fi、手机热点或局域网，然后刷新；VPN/utun 与 Docker 虚拟网卡不会用于二维码。
+                  {{ t("phone.noIpHint") }}
                 </p>
               </div>
 
@@ -179,14 +181,14 @@ watch(
               <div class="mt-5 flex justify-end gap-2">
                 <button class="soft-button" @click="loadInfo">
                   <RefreshCw :size="14" />
-                  刷新地址
+                  {{ t("phone.refresh") }}
                 </button>
-                <button class="primary-button" @click="emit('close')">完成</button>
+                <button class="primary-button" @click="emit('close')">{{ t("common.done") }}</button>
               </div>
             </template>
 
             <div v-else class="rounded-2xl bg-red-50 p-4 text-sm text-red-600">
-              {{ error || "无法读取网络信息" }}
+              {{ error || t("phone.unavailable") }}
             </div>
           </div>
         </section>

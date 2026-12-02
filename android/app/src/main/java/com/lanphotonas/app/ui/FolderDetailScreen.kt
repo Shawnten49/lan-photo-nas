@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.lanphotonas.app.network.MediaFolderDto
+import com.lanphotonas.app.i18n.LocalAppStrings
 
 @Composable
 fun FolderDetailScreen(
@@ -47,6 +48,7 @@ fun FolderDetailScreen(
     onBack: () -> Unit,
     onOpenMedia: (List<UnifiedMedia>, Int) -> Unit,
 ) {
+    val strings = LocalAppStrings.current
     LazyVerticalGrid(
         columns = GridCells.Fixed(3),
         modifier = modifier.fillMaxSize(),
@@ -70,7 +72,7 @@ fun FolderDetailScreen(
                 ) {
                     Icon(
                         Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = "返回",
+                        contentDescription = strings["viewer.back"],
                     )
                 }
                 Column(Modifier.weight(1f)) {
@@ -80,7 +82,7 @@ fun FolderDetailScreen(
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        "${folder.mediaCount} 项 · ${formatBytes(folder.totalSize)}",
+                        "${strings.format("gallery.itemCount", "count" to folder.mediaCount)} · ${formatBytes(folder.totalSize)}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -116,7 +118,7 @@ fun FolderDetailScreen(
                     if (media.mediaType == "video") {
                         Icon(
                             Icons.Rounded.PlayArrow,
-                            contentDescription = "视频",
+                            contentDescription = strings["common.camera"],
                             tint = Color.White,
                             modifier = Modifier
                                 .align(Alignment.Center)

@@ -14,6 +14,7 @@ import { startMigration } from "../api/admin";
 import type { AdminJob, MediaItem, StorageDisk } from "../api/types";
 import { useJobPolling } from "../composables/useJobPolling";
 import { formatBytes, formatNumber } from "../utils/format";
+import { i18n } from "../i18n";
 
 const props = defineProps<{
   open: boolean;
@@ -56,11 +57,11 @@ watch(
 
 async function run(): Promise<void> {
   if (!selectedDisk.value) {
-    error.value = "请选择在线目标硬盘";
+    error.value = i18n.global.t("disk.selectVolume");
     return;
   }
   if (!migratableItems.value.length) {
-    error.value = "当前选择中没有电脑本地媒体";
+    error.value = i18n.global.t("migration.localOnly");
     return;
   }
   starting.value = true;
@@ -105,8 +106,8 @@ function close(): void {
                 <MoveRight :size="20" />
               </div>
               <div>
-                <h2 class="text-xl font-bold tracking-tight">迁移至移动硬盘</h2>
-                <p class="mt-1 text-xs text-black/42">复制与双重哈希校验成功后才会删除本地源文件。</p>
+                <h2 class="text-xl font-bold tracking-tight">{{ $t("migration.title") }}</h2>
+                <p class="mt-1 text-xs text-black/42">{{ $t("migration.description") }}</p>
               </div>
             </div>
             <button
@@ -122,18 +123,18 @@ function close(): void {
             <template v-if="!job.job.value">
               <div class="grid grid-cols-2 gap-3">
                 <div class="rounded-2xl bg-white p-4">
-                  <p class="text-[10px] font-bold uppercase tracking-wide text-black/30">选中媒体</p>
+                  <p class="text-[10px] font-bold uppercase tracking-wide text-black/30">{{ $t("migration.selectedMedia") }}</p>
                   <p class="mt-1 text-2xl font-bold">{{ formatNumber(migratableItems.length) }}</p>
-                  <p class="mt-1 text-[10px] text-black/32">仅电脑本地项目会迁移</p>
+                  <p class="mt-1 text-[10px] text-black/32">{{ $t("migration.localOnly") }}</p>
                 </div>
                 <div class="rounded-2xl bg-[#ecebe4] p-4">
-                  <p class="text-[10px] font-bold uppercase tracking-wide text-black/30">预计释放</p>
+                  <p class="text-[10px] font-bold uppercase tracking-wide text-black/30">{{ $t("migration.estimatedRelease") }}</p>
                   <p class="mt-1 text-2xl font-bold">{{ formatBytes(totalBytes) }}</p>
-                  <p class="mt-1 text-[10px] text-black/32">缩略图仍保留在电脑</p>
+                  <p class="mt-1 text-[10px] text-black/32">{{ $t("migration.thumbnailStays") }}</p>
                 </div>
               </div>
 
-              <p class="mt-6 text-xs font-semibold text-black/58">目标硬盘</p>
+              <p class="mt-6 text-xs font-semibold text-black/58">{{ $t("migration.targetDisk") }}</p>
               <div v-if="onlineDisks.length" class="mt-2 grid gap-2">
                 <label
                   v-for="disk in onlineDisks"
@@ -158,13 +159,13 @@ function close(): void {
               </div>
               <div v-else class="mt-2 rounded-2xl border border-dashed border-black/10 bg-white p-6 text-center">
                 <AlertTriangle :size="22" class="mx-auto text-amber-500" />
-                <p class="mt-2 text-sm font-semibold">没有在线硬盘</p>
-                <p class="mt-1 text-xs text-black/38">请先接入并刷新硬盘状态。</p>
+                <p class="mt-2 text-sm font-semibold">{{ $t("migration.noOnlineDisk") }}</p>
+                <p class="mt-1 text-xs text-black/38">{{ $t("migration.connectFirst") }}</p>
               </div>
 
               <div class="mt-5 flex items-start gap-2 rounded-2xl bg-moss-50 p-3.5 text-[11px] leading-relaxed text-moss-700">
                 <ShieldCheck :size="16" class="mt-0.5 shrink-0" />
-                迁移期间请勿拔出目标硬盘。任务在后台执行，关闭页面前可查看实时校验进度。
+                {{ $t("migration.warning") }}
               </div>
             </template>
 
@@ -189,12 +190,12 @@ function close(): void {
                     <p class="text-sm font-bold">
                       {{
                         job.job.value.status === "completed"
-                          ? "迁移与校验完成"
+                          ? $t("migration.completed")
                           : job.job.value.status === "completed_with_errors"
-                            ? "迁移完成，部分项目失败"
+                            ? $t("migration.partial")
                             : job.job.value.status === "failed"
-                              ? "迁移失败"
-                              : "正在安全迁移"
+                              ? $t("migration.failed")
+                              : $t("migration.running")
                       }}
                     </p>
                     <p class="mt-1 max-w-md truncate text-[10px] text-black/35">
@@ -216,15 +217,15 @@ function close(): void {
 
               <div class="mt-5 grid grid-cols-3 gap-2">
                 <div class="rounded-2xl bg-white p-3 text-center">
-                  <p class="text-[9px] uppercase tracking-wide text-black/30">处理</p>
+                  <p class="text-[9px] uppercase tracking-wide text-black/30">{{ $t("migration.processed") }}</p>
                   <p class="mt-1 text-lg font-bold">{{ job.job.value.processed_items }}</p>
                 </div>
                 <div class="rounded-2xl bg-moss-50 p-3 text-center">
-                  <p class="text-[9px] uppercase tracking-wide text-moss-600">成功</p>
+                  <p class="text-[9px] uppercase tracking-wide text-moss-600">{{ $t("migration.success") }}</p>
                   <p class="mt-1 text-lg font-bold text-moss-700">{{ job.job.value.succeeded_items }}</p>
                 </div>
                 <div class="rounded-2xl bg-red-50 p-3 text-center">
-                  <p class="text-[9px] uppercase tracking-wide text-red-400">失败</p>
+                  <p class="text-[9px] uppercase tracking-wide text-red-400">{{ $t("migration.failedShort") }}</p>
                   <p class="mt-1 text-lg font-bold text-red-600">{{ job.job.value.failed_items }}</p>
                 </div>
               </div>
@@ -233,7 +234,7 @@ function close(): void {
                   {{ job.job.value.error_message }}
                 </p>
                 <p v-if="job.job.value.status === 'completed'" class="text-xs text-moss-700">
-                  文件已写入目标盘并通过 SHA256 校验，缩略图继续保留。
+                  {{ $t("migration.successBody") }}
                 </p>
               </div>
             </template>
@@ -245,7 +246,7 @@ function close(): void {
 
           <div class="flex items-center justify-end gap-2 border-t border-black/[0.055] px-6 py-4">
             <button class="soft-button" :disabled="active" @click="close">
-              {{ job.job.value ? "关闭" : "取消" }}
+              {{ job.job.value ? $t("common.close") : $t("common.cancel") }}
             </button>
             <button
               v-if="!job.job.value"
@@ -255,7 +256,7 @@ function close(): void {
             >
               <LoaderCircle v-if="starting" :size="16" class="animate-spin" />
               <MoveRight v-else :size="16" />
-              {{ starting ? "正在启动…" : "开始安全迁移" }}
+              {{ starting ? $t("migration.starting") : $t("migration.start") }}
             </button>
           </div>
         </div>

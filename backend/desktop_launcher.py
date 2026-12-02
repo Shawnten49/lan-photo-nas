@@ -35,6 +35,17 @@ RUNTIME_FILE_NAME = "desktop_runtime.json"
 INSTANCE_LOCK_NAME = "desktop_instance.lock"
 
 
+def load_app_version() -> str:
+    version_file = get_resource_path("version.json")
+    try:
+        payload = json.loads(version_file.read_text(encoding="utf-8"))
+        version = str(payload["version"]).strip()
+    except (OSError, KeyError, TypeError, json.JSONDecodeError) as exc:
+        logger.warning("Unable to read application version: %s", exc)
+        return "unknown"
+    return version or "unknown"
+
+
 class DesktopUvicornServer(uvicorn.Server):
     def __init__(self, config: uvicorn.Config, started: threading.Event) -> None:
         super().__init__(config)
@@ -186,6 +197,7 @@ def build_tray_icon(
     translator: Translator,
 ) -> pystray.Icon:
     base_url = f"http://127.0.0.1:{port}"
+    app_version = load_app_version()
 
     def open_admin(icon: pystray.Icon, _item: pystray.MenuItem) -> None:
         webbrowser.open(base_url)
@@ -205,8 +217,7 @@ def build_tray_icon(
             translator.get("desktop.about"),
             translator.get(
                 "desktop.aboutBody",
-                name=APP_NAME,
-                version="LanPhotoNAS",
+                version=app_version,
             ),
         )
 
@@ -259,10 +270,14 @@ def build_tray_icon(
 
     menu = build_menu()
     tray_icon_source: Image.Image
-    tray_icon_path = get_resource_path("assets/LanPhotoNAS.ico")
+    tray_icon_path = get_resource_path(
+        "assets/tray_iconTemplate.png"
+        if sys.platform == "darwin"
+        else "assets/LanPhotoNAS.ico"
+    )
     if tray_icon_path.is_file():
         with Image.open(tray_icon_path) as source:
-            tray_icon_source = source.copy()
+            tray_icon_source = source.convert("RGBA").copy()
     else:
         tray_icon_source = create_tray_image()
     return pystray.Icon(APP_NAME, tray_icon_source, APP_NAME, menu)
@@ -304,12 +319,53 @@ def mark_macos_template_icon(icon: pystray.Icon) -> None:
         set_template(True)
 
 
+def apply_macos_template_status_image(icon: pystray.Icon) -> None:
+    """Install 1x/2x black-on-transparent template representations."""
+    if sys.platform != "darwin":
+        return
+    try:
+        from AppKit import NSBitmapImageRep, NSImage, NSMakeSize
+        from Foundation import NSData
+
+        one_x = get_resource_path("assets/tray_iconTemplate.png")
+        two_x = get_resource_path("assets/tray_iconTemplate@2x.png")
+        if not one_x.is_file() or not two_x.is_file():
+            mark_macos_template_icon(icon)
+            return
+
+        logical_size = NSMakeSize(22.0, 22.0)
+        ns_image = NSImage.alloc().initWithSize_(logical_size)
+        for path in (one_x, two_x):
+            data = NSData.dataWithContentsOfFile_(str(path))
+            representation = (
+                NSBitmapImageRep.alloc().initWithData_(data)
+                if data is not None
+                else None
+            )
+            if representation is None:
+                continue
+            representation.setSize_(logical_size)
+            ns_image.addRepresentation_(representation)
+
+        ns_image.setSize_(logical_size)
+        ns_image.setTemplate_(True)
+        status_item = getattr(icon, "_status_item", None)
+        button = status_item.button() if status_item is not None else None
+        if button is None:
+            raise RuntimeError("macOS status item is unavailable")
+        button.setImage_(ns_image)
+        icon._icon_image = ns_image
+    except Exception:
+        logger.exception("Unable to install the macOS template tray icon")
+        mark_macos_template_icon(icon)
+
+
 def setup_tray_icon(
     icon: pystray.Icon,
     translator: Translator | None = None,
 ) -> None:
     icon.visible = True
-    mark_macos_template_icon(icon)
+    apply_macos_template_status_image(icon)
     logger.info(
         (translator or Translator()).get("desktop.trayVisible")
     )

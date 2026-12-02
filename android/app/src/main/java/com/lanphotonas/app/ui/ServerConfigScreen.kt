@@ -70,6 +70,7 @@ import com.lanphotonas.app.NsdDiscoveryHelper
 import com.lanphotonas.app.i18n.AppLanguage
 import com.lanphotonas.app.i18n.LocalAppStrings
 import com.lanphotonas.app.i18n.RuntimeI18n
+import com.lanphotonas.app.network.AuthUser
 import com.lanphotonas.app.network.ConnectionState
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -85,6 +86,7 @@ enum class ServerConfigMode {
 @Composable
 fun ServerConfigScreen(
     state: MainUiState,
+    currentUser: AuthUser?,
     initialMode: ServerConfigMode,
     language: AppLanguage,
     onLanguageChange: (AppLanguage) -> Unit,
@@ -92,6 +94,7 @@ fun ServerConfigScreen(
     onConnect: suspend (String) -> Result<NsdDiscoveryHelper.Endpoint>,
     onConnected: () -> Unit,
     onRefreshLicense: () -> Unit,
+    onSwitchAccount: () -> Unit,
 ) {
     val strings = LocalAppStrings.current
     var mode by remember(initialMode) { mutableStateOf(initialMode) }
@@ -155,11 +158,13 @@ fun ServerConfigScreen(
             when (mode) {
                 ServerConfigMode.HOME -> ServerConnectionHome(
                     state = state,
+                    currentUser = currentUser,
                     language = language,
                     onLanguageChange = onLanguageChange,
                     onScan = { mode = ServerConfigMode.SCAN },
                     onManual = { mode = ServerConfigMode.MANUAL },
                     onRefreshLicense = onRefreshLicense,
+                    onSwitchAccount = onSwitchAccount,
                 )
 
                 ServerConfigMode.SCAN -> {
@@ -208,11 +213,13 @@ fun ServerConfigScreen(
 @Composable
 private fun ServerConnectionHome(
     state: MainUiState,
+    currentUser: AuthUser?,
     language: AppLanguage,
     onLanguageChange: (AppLanguage) -> Unit,
     onScan: () -> Unit,
     onManual: () -> Unit,
     onRefreshLicense: () -> Unit,
+    onSwitchAccount: () -> Unit,
 ) {
     val strings = LocalAppStrings.current
     Column(
@@ -222,6 +229,73 @@ private fun ServerConnectionHome(
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
+        LicenseStatusCard(
+            status = state.licenseStatus,
+            loading = state.licenseLoading,
+            error = state.licenseError,
+            onRefresh = onRefreshLicense,
+        )
+
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            shape = RoundedCornerShape(24.dp),
+        ) {
+            Column(Modifier.padding(20.dp)) {
+                Text(
+                    strings["server.languageSection"],
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    strings["language.label"],
+                    modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                LanguageSelector(
+                    current = language,
+                    onSelect = onLanguageChange,
+                )
+            }
+        }
+
+        if (currentUser != null) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                shape = RoundedCornerShape(24.dp),
+            ) {
+                Column(
+                    modifier = Modifier.padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Column {
+                        Text(
+                            strings["server.accountSection"],
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            strings["server.currentAccount"],
+                            modifier = Modifier.padding(top = 4.dp),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Text(
+                        "${currentUser.displayName} · @${currentUser.username}",
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    OutlinedButton(
+                        onClick = onSwitchAccount,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(strings["nav.switchAccount"])
+                    }
+                }
+            }
+        }
+
         Card(
             colors = CardDefaults.cardColors(containerColor = Color.White),
             shape = RoundedCornerShape(24.dp),
@@ -247,24 +321,11 @@ private fun ServerConnectionHome(
             }
         }
 
-        LicenseStatusCard(
-            status = state.licenseStatus,
-            loading = state.licenseLoading,
-            error = state.licenseError,
-            onRefresh = onRefreshLicense,
-        )
-
         Text(
             strings["server.connectionMethod"],
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Bold,
         )
-        Text(
-            strings["language.label"],
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Bold,
-        )
-        LanguageSelector(current = language, onSelect = onLanguageChange)
         Button(
             onClick = onScan,
             modifier = Modifier

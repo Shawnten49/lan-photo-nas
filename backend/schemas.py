@@ -157,6 +157,10 @@ class NetworkInfoResponse(BaseModel):
     default_storage_path: str
 
 
+class CapabilitiesResponse(BaseModel):
+    face_recognition: bool
+
+
 class DiskCandidateResponse(BaseModel):
     volume_name: str
     mount_path: str

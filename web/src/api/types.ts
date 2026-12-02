@@ -231,6 +231,10 @@ export interface NetworkInfo {
   default_storage_path: string;
 }
 
+export interface SystemCapabilities {
+  face_recognition: boolean;
+}
+
 export interface DiskCandidate {
   volume_name: string;
   mount_path: string;

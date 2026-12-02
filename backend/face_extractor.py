@@ -6,6 +6,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable, Sequence
 
+from .app_paths import get_resource_path
+
 
 PREFERRED_PROVIDERS = (
     "CUDAExecutionProvider",
@@ -70,14 +72,26 @@ class FaceExtractor:
         app: Any | None = None,
     ) -> None:
         self.model_name = model_name
-        self.model_root = Path(
-            model_root or (Path.home() / ".insightface")
-        )
+        self.model_root = self._resolve_model_root(model_root)
         self.det_size = det_size
         self._providers = list(providers) if providers else None
         self._app = app
         self._model_lock = threading.Lock()
         self._inference_lock = threading.Lock()
+
+    def _resolve_model_root(
+        self,
+        configured_root: Path | str | None,
+    ) -> Path:
+        if configured_root is not None:
+            return Path(configured_root)
+        bundled_root = get_resource_path("insightface_models")
+        bundled_model = (
+            bundled_root / "models" / self.model_name
+        )
+        if bundled_model.is_dir():
+            return bundled_root
+        return Path.home() / ".insightface"
 
     @property
     def providers(self) -> list[str]:

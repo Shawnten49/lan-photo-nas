@@ -10,6 +10,7 @@ import androidx.lifecycle.viewModelScope
 import com.lanphotonas.app.data.BackedUpMediaEntity
 import com.lanphotonas.app.network.ServerLicenseStatus
 import com.lanphotonas.app.i18n.RuntimeI18n
+import com.lanphotonas.app.upload.UploadManagerActionOutcome
 import com.lanphotonas.app.upload.UploadManagerActionResult
 import com.lanphotonas.app.upload.UploadTaskStatus
 import com.lanphotonas.app.upload.UploadTaskUi
@@ -20,6 +21,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -92,6 +94,7 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
     private var pendingReleaseUris: List<String> = emptyList()
     private var lastObservedCompleted = -1
     private var counterRefreshJob: Job? = null
+    private var licenseRefreshJob: Job? = null
     private var lastStructureSignature: List<Any> = emptyList()
     private var pendingTaskDeletion: UploadTaskUi? = null
     private var activeBaseUrl: String = ""
@@ -170,6 +173,7 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
                         licensePromptMessage = snapshot.licensePromptMessage,
                     )
                 }
+                syncLicenseRefreshLoop(snapshot.isUploadingRunning)
                 val promptMessage = snapshot.licensePromptMessage
                 if (
                     promptMessage != null &&
@@ -227,6 +231,7 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
             }
             handleResult(result)
             if (baseUrl.isNotBlank()) licenseManager.refresh(baseUrl)
+            refreshLocalCounters(force = true)
         }
     }
 
@@ -304,6 +309,8 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
 
     fun resetForAccountSwitch() {
         counterRefreshJob?.cancel()
+        licenseRefreshJob?.cancel()
+        licenseRefreshJob = null
         pendingReleaseUris = emptyList()
         pendingTaskDeletion = null
         activeBaseUrl = ""
@@ -414,10 +421,22 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     private fun handleResult(result: UploadManagerActionResult) {
-        when (result) {
-            UploadManagerActionResult.STARTED ->
-                _uiState.update { it.copy(message = RuntimeI18n.get("backup.started")) }
-            UploadManagerActionResult.NOTHING_TO_DO ->
+        when (result.outcome) {
+            UploadManagerActionOutcome.STARTED ->
+                _uiState.update {
+                    it.copy(
+                        message = if (result.deferredCount > 0) {
+                            RuntimeI18n.format(
+                                "backup.trialLimitedStart",
+                                "enqueued" to result.enqueuedCount,
+                                "deferred" to result.deferredCount,
+                            )
+                        } else {
+                            RuntimeI18n.get("backup.started")
+                        },
+                    )
+                }
+            UploadManagerActionOutcome.NOTHING_TO_DO ->
                 _uiState.update {
                     it.copy(
                         message = if (it.allComplete) {
@@ -427,7 +446,49 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
                         },
                     )
                 }
-            UploadManagerActionResult.IGNORED_ACTIVE -> Unit
+            UploadManagerActionOutcome.TRIAL_LIMIT_REACHED ->
+                _uiState.update {
+                    it.copy(
+                        message = "",
+                        error = "",
+                        licensePromptMessage = RuntimeI18n.get("license.trialPrompt"),
+                    )
+                }
+            UploadManagerActionOutcome.PREFLIGHT_FAILED ->
+                _uiState.update {
+                    it.copy(
+                        error = RuntimeI18n.format(
+                            "backup.preflightFailed",
+                            "error" to result.errorMessage.orEmpty(),
+                        ),
+                    )
+                }
+            UploadManagerActionOutcome.IGNORED_ACTIVE -> Unit
+        }
+    }
+
+    private fun syncLicenseRefreshLoop(isUploading: Boolean) {
+        if (!isUploading) {
+            licenseRefreshJob?.cancel()
+            licenseRefreshJob = null
+            return
+        }
+        if (licenseRefreshJob?.isActive == true) return
+        licenseRefreshJob = viewModelScope.launch {
+            while (isActive) {
+                val baseUrl = activeBaseUrl
+                if (
+                    baseUrl.isBlank() ||
+                    !_uiState.value.isUploadingRunning
+                ) {
+                    break
+                }
+                licenseManager.refresh(
+                    baseUrl = baseUrl,
+                    showLoading = false,
+                )
+                delay(LICENSE_REFRESH_INTERVAL_MS)
+            }
         }
     }
 
@@ -498,6 +559,7 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
 
     companion object {
         private const val LOCAL_COUNTER_CACHE_TTL_MS = 30_000L
+        private const val LICENSE_REFRESH_INTERVAL_MS = 3_000L
     }
 }
 

@@ -5,9 +5,10 @@ from pathlib import Path
 from typing import Optional
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Query
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from .. import ai_capabilities
 from ..auth import get_current_user
 from ..config import FACE_AVATARS_DIR
 from ..database import get_session
@@ -43,6 +44,8 @@ async def start_face_scan(
     session: AsyncSession = Depends(get_session),
     current_user: User = Depends(get_current_user),
 ) -> FaceScanStatusResponse:
+    if not ai_capabilities.AI_FACE_ENABLED:
+        return _ai_disabled_response()
     owner_id = await _resolve_owner(
         session,
         current_user,
@@ -58,7 +61,9 @@ async def get_face_scan_status(
     user_id: Optional[int] = Query(default=None, gt=0),
     session: AsyncSession = Depends(get_session),
     current_user: User = Depends(get_current_user),
-) -> FaceScanStatusResponse:
+) -> FaceScanStatusResponse | JSONResponse:
+    if not ai_capabilities.AI_FACE_ENABLED:
+        return _ai_disabled_response()
     owner_id = await _resolve_owner(session, current_user, user_id)
     state = face_scan_service.get_state(owner_id)
     pending = await face_scan_service.pending_count(session, owner_id)
@@ -92,6 +97,8 @@ async def cluster_faces(
     session: AsyncSession = Depends(get_session),
     current_user: User = Depends(get_current_user),
 ) -> dict:
+    if not ai_capabilities.AI_FACE_ENABLED:
+        return _ai_disabled_response()
     owner_id = await _resolve_owner(
         session,
         current_user,
@@ -120,6 +127,8 @@ async def list_face_clusters(
     session: AsyncSession = Depends(get_session),
     current_user: User = Depends(get_current_user),
 ) -> list[dict]:
+    if not ai_capabilities.AI_FACE_ENABLED:
+        return []
     owner_id = await _resolve_owner(session, current_user, user_id)
     return await face_cluster_service.list_clusters(
         session,
@@ -139,6 +148,15 @@ async def list_face_cluster_media(
     session: AsyncSession = Depends(get_session),
     current_user: User = Depends(get_current_user),
 ) -> dict:
+    if not ai_capabilities.AI_FACE_ENABLED:
+        return {
+            "cluster_id": cluster_id,
+            "total": 0,
+            "page": page,
+            "page_size": page_size,
+            "total_pages": 0,
+            "items": [],
+        }
     try:
         return await face_cluster_service.list_cluster_media(
             session,
@@ -164,6 +182,8 @@ async def update_face_cluster(
     session: AsyncSession = Depends(get_session),
     current_user: User = Depends(get_current_user),
 ) -> dict:
+    if not ai_capabilities.AI_FACE_ENABLED:
+        return _ai_disabled_response()
     try:
         return await face_cluster_service.update_cluster(
             session,
@@ -189,6 +209,8 @@ async def merge_face_clusters(
     session: AsyncSession = Depends(get_session),
     current_user: User = Depends(get_current_user),
 ) -> dict:
+    if not ai_capabilities.AI_FACE_ENABLED:
+        return _ai_disabled_response()
     try:
         return await face_cluster_service.merge_clusters(
             session,
@@ -213,6 +235,8 @@ async def detach_faces_from_cluster(
     session: AsyncSession = Depends(get_session),
     current_user: User = Depends(get_current_user),
 ) -> dict:
+    if not ai_capabilities.AI_FACE_ENABLED:
+        return _ai_disabled_response()
     try:
         return await face_cluster_service.detach_faces(
             session,
@@ -234,6 +258,8 @@ async def get_face_avatar(
     session: AsyncSession = Depends(get_session),
     current_user: User = Depends(get_current_user),
 ) -> FileResponse:
+    if not ai_capabilities.AI_FACE_ENABLED:
+        raise HTTPException(status_code=404, detail="face_avatar_not_found")
     face = await session.get(MediaFace, face_id)
     if face is None or not face.avatar_path:
         raise HTTPException(status_code=404, detail="face_avatar_not_found")
@@ -279,6 +305,13 @@ async def _resolve_owner(
             raise HTTPException(status_code=404, detail="user_not_found")
         return owner.id
     return current_user.id
+
+
+def _ai_disabled_response() -> JSONResponse:
+    return JSONResponse(
+        status_code=400,
+        content=ai_capabilities.face_disabled_payload(),
+    )
 
 
 def _scan_response(

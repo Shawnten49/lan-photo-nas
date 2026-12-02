@@ -9,9 +9,12 @@ import com.lanphotonas.app.data.IgnoredMediaDao
 import com.lanphotonas.app.data.IgnoredMediaEntity
 import com.lanphotonas.app.data.LocalMediaDao
 import com.lanphotonas.app.data.LocalMediaEntity
+import com.lanphotonas.app.network.BackendApi
+import com.lanphotonas.app.network.ServerLicenseStatus
 import java.util.ArrayDeque
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
@@ -77,11 +80,20 @@ data class UploadManagerSnapshot(
     val licensePromptMessage: String? = null,
 )
 
-enum class UploadManagerActionResult {
+enum class UploadManagerActionOutcome {
     STARTED,
     IGNORED_ACTIVE,
     NOTHING_TO_DO,
+    TRIAL_LIMIT_REACHED,
+    PREFLIGHT_FAILED,
 }
+
+data class UploadManagerActionResult(
+    val outcome: UploadManagerActionOutcome,
+    val enqueuedCount: Int = 0,
+    val deferredCount: Int = 0,
+    val errorMessage: String? = null,
+)
 
 @OptIn(FlowPreview::class)
 class UploadManager(
@@ -90,6 +102,7 @@ class UploadManager(
     private val dao: LocalMediaDao,
     private val ignoredDao: IgnoredMediaDao,
     private val scheduler: UploadScheduler,
+    private val api: BackendApi,
 ) {
     private val preferences = context.applicationContext.getSharedPreferences(
         PREFS_NAME,
@@ -151,9 +164,22 @@ class UploadManager(
         }
         if (currentRoundTag.value != null) {
             scope.launch {
-                ignoredUris += ignoredDao.getIgnoredUris()
-                refreshMetadata()
-                rebuild()
+                if (!preferences.getBoolean(KEY_ROUND_CONTROLLED, false)) {
+                    // A round created by an older build was not quota-limited.
+                    // Discard it before WorkManager can resume the old batch.
+                    workManager.cancelAllWorkByTag(requireNotNull(currentRoundTag.value))
+                    preferences.edit()
+                        .remove(KEY_ROUND_ID)
+                        .remove(KEY_ROUND_CONTROLLED)
+                        .apply()
+                    currentRoundTag.value = null
+                    latestWorkInfos = emptyList()
+                    _snapshot.value = UploadManagerSnapshot()
+                } else {
+                    ignoredUris += ignoredDao.getIgnoredUris()
+                    refreshMetadata()
+                    rebuild()
+                }
             }
         }
     }
@@ -162,35 +188,98 @@ class UploadManager(
         baseUrl: String,
     ): UploadManagerActionResult = withContext(Dispatchers.IO) {
         if (!engineRunning.compareAndSet(false, true)) {
-            return@withContext UploadManagerActionResult.IGNORED_ACTIVE
+            return@withContext UploadManagerActionResult(
+                UploadManagerActionOutcome.IGNORED_ACTIVE,
+            )
         }
         pausedByUser.set(false)
         licensePromptDismissed = false
         licenseBlockedMessage = null
         manualPendingHashes.clear()
 
-        val pending = dao.getPendingUploads()
+        val pendingBeforeCheck = dao.getPendingUploads()
             .filter { !it.fileHash.isNullOrBlank() }
+        if (pendingBeforeCheck.isEmpty()) {
+            engineRunning.set(false)
+            _snapshot.value = UploadManagerSnapshot()
+            return@withContext UploadManagerActionResult(
+                UploadManagerActionOutcome.NOTHING_TO_DO,
+            )
+        }
+
+        val licenseStatus: ServerLicenseStatus
+        val completedHashes: Set<String>
+        try {
+            licenseStatus = api.getLicenseStatus(baseUrl)
+            completedHashes = api.checkHashes(
+                baseUrl,
+                pendingBeforeCheck.mapNotNull { it.fileHash },
+            )
+        } catch (cancelled: CancellationException) {
+            engineRunning.set(false)
+            throw cancelled
+        } catch (error: Exception) {
+            engineRunning.set(false)
+            return@withContext UploadManagerActionResult(
+                outcome = UploadManagerActionOutcome.PREFLIGHT_FAILED,
+                errorMessage = error.message,
+            )
+        }
+
+        val checkedAt = System.currentTimeMillis()
+        dao.applyBackendHashCheck(
+            indexedMedia = pendingBeforeCheck,
+            confirmedHashes = completedHashes,
+            checkedAtMillis = checkedAt,
+        )
+        val pending = pendingBeforeCheck
+            .filter { it.fileHash !in completedHashes }
+            .distinctBy { it.fileHash }
         if (pending.isEmpty()) {
             engineRunning.set(false)
             _snapshot.value = UploadManagerSnapshot()
-            return@withContext UploadManagerActionResult.NOTHING_TO_DO
+            return@withContext UploadManagerActionResult(
+                outcome = UploadManagerActionOutcome.NOTHING_TO_DO,
+            )
         }
 
-        metadataByHash = pending.associateBy { requireNotNull(it.fileHash) }
-        manualPendingHashes += pending.mapNotNull { it.fileHash }
+        val allowed = if (licenseStatus.isPro) {
+            pending
+        } else {
+            pending.take(licenseStatus.remainingTrialSlots)
+        }
+        val deferredCount = pending.size - allowed.size
+        if (allowed.isEmpty()) {
+            engineRunning.set(false)
+            licenseBlockedMessage = ChunkedUploadWorker.LICENSE_REQUIRED_MESSAGE
+            rebuild()
+            return@withContext UploadManagerActionResult(
+                outcome = UploadManagerActionOutcome.TRIAL_LIMIT_REACHED,
+                deferredCount = deferredCount,
+            )
+        }
+
+        metadataByHash = allowed.associateBy { requireNotNull(it.fileHash) }
+        manualPendingHashes += allowed.mapNotNull { it.fileHash }
         val roundId = "r-${UUID.randomUUID()}"
-        preferences.edit().putString(KEY_ROUND_ID, roundId).apply()
+        preferences.edit()
+            .putString(KEY_ROUND_ID, roundId)
+            .putBoolean(KEY_ROUND_CONTROLLED, true)
+            .apply()
         speedSamples.clear()
         latestWorkInfos = emptyList()
         currentRoundTag.value = "${UploadScheduler.TAG_UPLOAD_ROUND}$roundId"
 
-        pending.forEach { media ->
+        allowed.forEach { media ->
             enqueueMedia(media, baseUrl, roundId, replaceExisting = true)
         }
         workManager.pruneWork()
         rebuild()
-        UploadManagerActionResult.STARTED
+        UploadManagerActionResult(
+            outcome = UploadManagerActionOutcome.STARTED,
+            enqueuedCount = allowed.size,
+            deferredCount = deferredCount,
+        )
     }
 
     suspend fun pauseAll() = withContext(Dispatchers.IO) {
@@ -215,7 +304,10 @@ class UploadManager(
         speedSamples.clear()
         licenseBlockedMessage = null
         licensePromptDismissed = false
-        preferences.edit().remove(KEY_ROUND_ID).apply()
+        preferences.edit()
+            .remove(KEY_ROUND_ID)
+            .remove(KEY_ROUND_CONTROLLED)
+            .apply()
         currentRoundTag.value = null
         workManager.cancelAllWorkByTag(UploadScheduler.TAG_UPLOAD)
         dao.resetAccountBackupState()
@@ -226,11 +318,26 @@ class UploadManager(
         baseUrl: String,
     ): UploadManagerActionResult = withContext(Dispatchers.IO) {
         if (!engineRunning.compareAndSet(false, true)) {
-            return@withContext UploadManagerActionResult.IGNORED_ACTIVE
+            return@withContext UploadManagerActionResult(
+                UploadManagerActionOutcome.IGNORED_ACTIVE,
+            )
         }
         pausedByUser.set(false)
         licensePromptDismissed = false
         licenseBlockedMessage = null
+        if (!preferences.getBoolean(KEY_ROUND_CONTROLLED, false)) {
+            currentRoundTag.value?.let {
+                workManager.cancelAllWorkByTag(it)
+            }
+            preferences.edit()
+                .remove(KEY_ROUND_ID)
+                .remove(KEY_ROUND_CONTROLLED)
+                .apply()
+            currentRoundTag.value = null
+            latestWorkInfos = emptyList()
+            engineRunning.set(false)
+            return@withContext startNewBackupRound(baseUrl)
+        }
         val roundId = preferences.getString(KEY_ROUND_ID, null)
             ?: run {
                 engineRunning.set(false)
@@ -242,7 +349,9 @@ class UploadManager(
         if (candidates.isEmpty()) {
             engineRunning.set(false)
             rebuild()
-            return@withContext UploadManagerActionResult.NOTHING_TO_DO
+            return@withContext UploadManagerActionResult(
+                UploadManagerActionOutcome.NOTHING_TO_DO,
+            )
         }
         refreshMetadata()
         candidates.forEach { task ->
@@ -256,7 +365,10 @@ class UploadManager(
             )
         }
         rebuild()
-        UploadManagerActionResult.STARTED
+        UploadManagerActionResult(
+            outcome = UploadManagerActionOutcome.STARTED,
+            enqueuedCount = candidates.size,
+        )
     }
 
     suspend fun retryTask(
@@ -264,26 +376,48 @@ class UploadManager(
         baseUrl: String,
     ): UploadManagerActionResult = withContext(Dispatchers.IO) {
         if (!engineRunning.compareAndSet(false, true)) {
-            return@withContext UploadManagerActionResult.IGNORED_ACTIVE
+            return@withContext UploadManagerActionResult(
+                UploadManagerActionOutcome.IGNORED_ACTIVE,
+            )
         }
         pausedByUser.set(false)
         licensePromptDismissed = false
         licenseBlockedMessage = null
+        if (!preferences.getBoolean(KEY_ROUND_CONTROLLED, false)) {
+            currentRoundTag.value?.let {
+                workManager.cancelAllWorkByTag(it)
+            }
+            preferences.edit()
+                .remove(KEY_ROUND_ID)
+                .remove(KEY_ROUND_CONTROLLED)
+                .apply()
+            currentRoundTag.value = null
+            latestWorkInfos = emptyList()
+            engineRunning.set(false)
+            return@withContext startNewBackupRound(baseUrl)
+        }
         val roundId = preferences.getString(KEY_ROUND_ID, null)
             ?: run {
                 engineRunning.set(false)
-                return@withContext UploadManagerActionResult.NOTHING_TO_DO
+                return@withContext UploadManagerActionResult(
+                    UploadManagerActionOutcome.NOTHING_TO_DO,
+                )
             }
         refreshMetadata()
         val media = metadataByHash[task.fileHash]
         if (media == null || task.status == UploadTaskStatus.COMPLETED) {
             engineRunning.set(false)
-            return@withContext UploadManagerActionResult.NOTHING_TO_DO
+            return@withContext UploadManagerActionResult(
+                UploadManagerActionOutcome.NOTHING_TO_DO,
+            )
         }
         manualPendingHashes += task.fileHash
         enqueueMedia(media, baseUrl, roundId, replaceExisting = true)
         rebuild()
-        UploadManagerActionResult.STARTED
+        UploadManagerActionResult(
+            outcome = UploadManagerActionOutcome.STARTED,
+            enqueuedCount = 1,
+        )
     }
 
     suspend fun skipTask(task: UploadTaskUi) = withContext(Dispatchers.IO) {
@@ -553,6 +687,7 @@ class UploadManager(
     companion object {
         private const val PREFS_NAME = "lanphoto_upload_manager"
         private const val KEY_ROUND_ID = "current_round_id"
+        private const val KEY_ROUND_CONTROLLED = "current_round_controlled"
         private const val SPEED_WINDOW_MS = 5_000L
         private const val HASH_TAG_PREFIX = "upload_hash_"
     }

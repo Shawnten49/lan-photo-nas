@@ -8,7 +8,6 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any, Literal
 
-import numpy as np
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -111,6 +110,8 @@ class FaceClusterService:
         *,
         user_id: int,
     ) -> int:
+        import numpy as np
+
         clusters = (
             await session.scalars(
                 select(FaceCluster)
@@ -183,6 +184,8 @@ class FaceClusterService:
         *,
         user_id: int,
     ) -> tuple[int, int]:
+        import numpy as np
+
         faces = (
             await session.scalars(
                 select(MediaFace)
@@ -825,6 +828,8 @@ class FaceClusterService:
 
     @staticmethod
     def _decode_embedding(value: bytes | None) -> np.ndarray | None:
+        import numpy as np
+
         if not value:
             return None
         try:
@@ -837,6 +842,8 @@ class FaceClusterService:
 
     @staticmethod
     def _normalize(vector: np.ndarray) -> np.ndarray | None:
+        import numpy as np
+
         normalized = np.asarray(vector, dtype=np.float32).reshape(-1)
         norm = float(np.linalg.norm(normalized))
         if not math.isfinite(norm) or norm <= 0:
@@ -848,6 +855,8 @@ class FaceClusterService:
 
     @staticmethod
     def _centroid(vectors: Iterable[np.ndarray]) -> np.ndarray | None:
+        import numpy as np
+
         values = list(vectors)
         if not values:
             return None
@@ -855,6 +864,7 @@ class FaceClusterService:
 
     @staticmethod
     def _run_dbscan(matrix: np.ndarray) -> np.ndarray:
+        import numpy as np
         from sklearn.cluster import DBSCAN
 
         labels = DBSCAN(

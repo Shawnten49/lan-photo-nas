@@ -21,7 +21,7 @@ from ..schemas import (
     UploadInitRequest,
 )
 from ..services import upload_coordinator
-from ..upload_service import UploadServiceError
+from ..upload_service import TrialLimitReachedError, UploadServiceError
 
 
 router = APIRouter(prefix="/api/upload", tags=["upload"])
@@ -49,6 +49,8 @@ async def initialize_upload(
             chunk_size=payload.chunk_size,
             taken_at=payload.taken_at,
         )
+    except TrialLimitReachedError:
+        return JSONResponse(status_code=402, content=TRIAL_LIMIT_ERROR)
     except (UploadServiceError, MediaProcessingError) as exc:
         status_code = (
             exc.status_code if isinstance(exc, UploadServiceError) else 422
@@ -88,13 +90,15 @@ async def complete_upload(
     task_id: Annotated[str, Form(min_length=1)],
     session: AsyncSession = Depends(get_session),
     current_user: User = Depends(get_current_user),
-) -> dict[str, Any]:
+) -> Any:
     try:
         media = await upload_coordinator.complete(
             session,
             user_id=current_user.id,
             task_id=task_id,
         )
+    except TrialLimitReachedError:
+        return JSONResponse(status_code=402, content=TRIAL_LIMIT_ERROR)
     except UploadServiceError as exc:
         raise HTTPException(
             status_code=exc.status_code, detail=exc.message

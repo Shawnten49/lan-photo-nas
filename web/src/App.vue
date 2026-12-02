@@ -10,11 +10,13 @@ import {
 } from "./i18n";
 import { useAuthStore } from "./stores/auth";
 import { useLicenseStore } from "./stores/license";
+import { useSystemStore } from "./stores/system";
 
 const router = useRouter();
 const auth = useAuthStore();
 const authenticated = auth.isAuthenticated;
 const license = useLicenseStore();
+const system = useSystemStore();
 
 function onUnauthorized(): void {
   auth.restoreSession();
@@ -30,10 +32,31 @@ function onLicenseRequired(event: Event): void {
 watch(
   authenticated,
   (isAuthenticated) => {
-    if (isAuthenticated) void license.loadStatus();
-    else license.reset();
+    if (isAuthenticated) {
+      void license.loadStatus();
+      void system.loadCapabilities();
+    } else {
+      license.reset();
+      system.reset();
+    }
   },
   { immediate: true },
+);
+
+watch(
+  [
+    () => system.state.loaded,
+    () => system.state.capabilities.face_recognition,
+  ],
+  ([loaded, enabled]) => {
+    if (
+      loaded &&
+      !enabled &&
+      router.currentRoute.value.path.startsWith("/people")
+    ) {
+      void router.replace("/dashboard");
+    }
+  },
 );
 
 watch(i18n.global.locale, () => {

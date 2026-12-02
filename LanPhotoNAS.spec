@@ -21,6 +21,7 @@ ASSETS_DIR = PROJECT_ROOT / "assets"
 SHARED_I18N_DIR = PROJECT_ROOT / "shared" / "i18n"
 MACOS_I18N_DIR = PROJECT_ROOT / "desktop_i18n"
 ICON_PATH = PROJECT_ROOT / "assets" / "LanPhotoNAS.ico"
+MACOS_ICON_PATH = PROJECT_ROOT / "assets" / "app_icon.icns"
 BUILD_ONEDIR = os.getenv("LANPHOTO_BUILD_MODE", "onefile").casefold() == "onedir"
 WINDOWS_VERSION_FILE = PROJECT_ROOT / "build" / "windows-version-info.txt"
 
@@ -94,7 +95,11 @@ hiddenimports = [
     "greenlet",
     "pystray",
 ]
-hiddenimports += collect_submodules("backend")
+hiddenimports += [
+    module
+    for module in collect_submodules("backend")
+    if not module.startswith("backend.tests")
+]
 hiddenimports += collect_submodules("uvicorn")
 hiddenimports += collect_submodules("zeroconf")
 hiddenimports += collect_submodules("pystray")
@@ -114,7 +119,23 @@ analysis = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=["tkinter", "pytest"],
+    excludes=[
+        "insightface",
+        "onnxruntime",
+        "onnxruntime_silicon",
+        "onnx",
+        "cv2",
+        "sklearn",
+        "scipy",
+        "skimage",
+        "numpy",
+        "matplotlib",
+        "pandas",
+        "torch",
+        "tensorflow",
+        "tkinter",
+        "pytest",
+    ],
     noarchive=False,
     optimize=1,
 )
@@ -148,7 +169,7 @@ if sys.platform == "darwin":
     app = BUNDLE(
         collection,
         name=f"{APP_NAME}.app",
-        icon=None,
+        icon=str(MACOS_ICON_PATH) if MACOS_ICON_PATH.is_file() else None,
         bundle_identifier="com.shawnten49.lanphotonas",
         info_plist={
             "CFBundleDisplayName": APP_NAME,

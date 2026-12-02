@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .archive_service import resolve_target_folder
 from .config import PICTURES_DIR, TEMP_DIR, THUMBNAILS_DIR
+from .license_manager import TRIAL_LIMIT, TRIAL_LIMIT_ERROR, get_license_status
 from .media_processor import MediaProcessor, MediaProcessingError, ProcessedMedia
 from .models import MediaItem, UploadTask, User, utc_now_naive
 
@@ -34,6 +35,11 @@ class UploadServiceError(Exception):
         super().__init__(message)
         self.message = message
         self.status_code = status_code
+
+
+class TrialLimitReachedError(UploadServiceError):
+    def __init__(self) -> None:
+        super().__init__(TRIAL_LIMIT_ERROR["message"], 402)
 
 
 class UploadCoordinator:
@@ -198,6 +204,11 @@ class UploadCoordinator:
                     await session.commit()
                     return existing
 
+                # Keep the simple server-side backstop: files already in the
+                # upload pipeline may finish after another device reached the
+                # free limit. Reject before expensive merge/process work.
+                await self._ensure_trial_capacity(session)
+
                 uploaded = self._present_chunks(task)
                 expected = list(range(self._chunk_count(task)))
                 missing = sorted(set(expected) - set(uploaded))
@@ -278,6 +289,23 @@ class UploadCoordinator:
 
                 destination = self.pictures_dir / relative_path
                 assert processed is not None
+                try:
+                    # Recheck immediately before the database insert so a task
+                    # that spent a long time processing cannot create file
+                    # 101 when another upload has filled the trial quota.
+                    await self._ensure_trial_capacity(session)
+                except TrialLimitReachedError:
+                    destination.unlink(missing_ok=True)
+                    await asyncio.to_thread(
+                        self.processor.remove_user_thumbnail,
+                        owner.username,
+                        task.file_hash,
+                        processed.taken_at,
+                    )
+                    task.status = "uploading"
+                    await session.commit()
+                    raise
+
                 media = MediaItem(
                     user_id=task.user_id,
                     file_hash=task.file_hash,
@@ -328,6 +356,15 @@ class UploadCoordinator:
                     True,
                 )
                 return media
+
+    @staticmethod
+    async def _ensure_trial_capacity(session: AsyncSession) -> None:
+        license_status = await get_license_status(session)
+        if (
+            not license_status["is_pro"]
+            and license_status["current_count"] >= TRIAL_LIMIT
+        ):
+            raise TrialLimitReachedError()
 
     async def _mark_failed(
         self, session: AsyncSession, task: UploadTask

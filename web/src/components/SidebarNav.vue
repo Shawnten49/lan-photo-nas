@@ -18,12 +18,14 @@ import LanguageSwitch from "./LanguageSwitch.vue";
 import LicenseStatusBadge from "./LicenseStatusBadge.vue";
 import { useNasStore } from "../stores/nas";
 import { useAuthStore } from "../stores/auth";
+import { useSystemStore } from "../stores/system";
 
 const route = useRoute();
 const router = useRouter();
 const { t } = useI18n();
 const store = useNasStore();
 const auth = useAuthStore();
+const system = useSystemStore();
 const phoneConnectionOpen = ref(false);
 const onlineCount = computed(
   () => store.state.disks.filter((disk) => disk.is_online).length,
@@ -35,7 +37,9 @@ function isNavActive(path: string): boolean {
 const navItems = computed(() => [
   { to: "/dashboard", label: t("nav.dashboard"), icon: LayoutDashboard },
   { to: "/gallery", label: t("nav.timeline"), icon: Images },
-  { to: "/people", label: t("nav.people"), icon: ScanFace },
+  ...(system.state.capabilities.face_recognition
+    ? [{ to: "/people", label: t("nav.people"), icon: ScanFace }]
+    : []),
   { to: "/rules", label: t("nav.rules"), icon: FolderCog },
   { to: "/legacy", label: t("nav.legacy"), icon: DatabaseBackup },
   ...(auth.state.user?.is_admin

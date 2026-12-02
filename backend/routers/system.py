@@ -7,10 +7,11 @@ import socket
 import psutil
 from fastapi import APIRouter, Depends
 
+from .. import ai_capabilities
 from ..auth import get_current_user
 from ..config import APP_PORT, DATA_DIR, DEVICE_NAME
 from ..models import User
-from ..schemas import NetworkInfoResponse
+from ..schemas import CapabilitiesResponse, NetworkInfoResponse
 
 
 router = APIRouter(prefix="/api/system", tags=["system"])
@@ -45,6 +46,15 @@ async def network_info(
         device_name=DEVICE_NAME,
         os_type=current_os_type(),
         default_storage_path=str(DATA_DIR.resolve()),
+    )
+
+
+@router.get("/capabilities", response_model=CapabilitiesResponse)
+async def capabilities(
+    _user: User = Depends(get_current_user),
+) -> CapabilitiesResponse:
+    return CapabilitiesResponse(
+        face_recognition=ai_capabilities.AI_FACE_ENABLED,
     )
 
 

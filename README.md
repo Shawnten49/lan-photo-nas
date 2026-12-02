@@ -117,6 +117,7 @@ Python 3.11 wheel 处理方式、`buffalo_l` 离线模型目录和 PyInstaller �
 
 ```bash
 # macOS：生成 dist/LanPhotoNAS.app 和带版本号的 DMG
+./.venv/bin/python scripts/generate_macos_icons.py
 ./build_mac.sh
 
 # Windows：在 Windows 环境执行，生成带 PE 版本资源的 EXE；
@@ -130,8 +131,8 @@ Android、macOS 和 Windows 的软件版本统一由根目录 `version.json` 控
 
 ```json
 {
-  "version": "0.8.10",
-  "build": 33
+  "version": "0.8.21",
+  "build": 44
 }
 ```
 
@@ -173,6 +174,10 @@ macOS 构建脚本会拒绝链接 `/opt/homebrew` 或 `/usr/local` 动态库的 
 
 桌面入口支持单实例锁、托盘菜单、优雅停止 Uvicorn、macOS `LSUIElement` 状态栏模式，以及无控制台 Windows 启动。
 
+macOS 图标生成脚本会读取 `assets/logo_raw.png`（不存在时从最高分辨率 ICO
+提取），生成带 82% 安全边距的连续曲率应用图标、完整 `.iconset`、最终
+`app_icon.icns`，以及透明底纯黑的 22/44 px 菜单栏模板图标。
+
 ## 🔑 离线商业授权
 
 客户端内置 Ed25519 公钥，仅用于离线验签；私钥与发码工具保存在本地被 Git
@@ -183,6 +188,10 @@ macOS 构建脚本会拒绝链接 `/opt/homebrew` 或 `/usr/local` 动态库的 
 - 专业版：解除媒体数量上限，并解锁移动硬盘冷归档与历史图库接管。
 - `GET /api/license/status`：查询当前授权状态和全局媒体计数。
 - `POST /api/license/activate`：提交 `license_key`，验签成功后立即持久化并解锁。
+- Android 开始新一轮备份前会刷新授权状态并排除服务端已有哈希，只把
+  `trial_limit - current_count` 个新文件加入 WorkManager 队列。
+- `POST /api/upload/init` 与最终 `POST /api/upload/complete` 都保留 100 条
+  FREE 上限检查，用于拦截旧队列或多设备造成的越界上传。
 
 授权 API 与其他业务接口一样要求登录 Token。授权文件的签名被篡改或损坏时会
 自动回退为 `FREE`，不会影响已有媒体文件的浏览。
@@ -229,6 +238,16 @@ macOS 构建脚本会拒绝链接 `/opt/homebrew` 或 `/usr/local` 动态库的 
   快捷方式和启动项使用各自语言。
 
 `landing-page/` 不在本阶段国际化范围内。
+
+## 📦 AI 功能与桌面安装包
+
+- 本地源码运行会动态检测 InsightFace 和 ONNX Runtime；依赖完整时启用人物相簿。
+- PyInstaller 桌面包不内置 InsightFace、ONNX Runtime、scikit-learn、SciPy、
+  `buffalo_l` 模型或其他大型 AI 依赖。
+- 打包版继续保留 `/api/faces/*` 路由，但扫描与聚类返回明确的降级提示，
+  人物列表和人物媒体查询返回空结果，不会产生 404。
+- Web 通过 `GET /api/system/capabilities` 获取
+  `{"face_recognition": bool}`，能力关闭时自动隐藏“人物相簿”入口。
 
 ## 🔒 隐私与安全说明
 * 本项目设计初衷为**纯内网运行**，所有照片原图、缩略图及元数据均存储在个人设备中，不依赖任何第三方云服务。

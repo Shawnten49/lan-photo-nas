@@ -93,7 +93,14 @@ data class ServerLicenseStatus(
     val tier: String = "FREE",
     val trialLimit: Int = 100,
     val currentCount: Int = 0,
-)
+) {
+    val remainingTrialSlots: Int
+        get() = if (isPro) {
+            Int.MAX_VALUE
+        } else {
+            (trialLimit - currentCount).coerceAtLeast(0)
+        }
+}
 
 class LanPhotoApiException(
     val statusCode: Int,

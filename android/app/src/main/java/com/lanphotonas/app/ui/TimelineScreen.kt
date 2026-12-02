@@ -204,7 +204,7 @@ fun TimelineScreen(
                             }
                             Icon(
                                 Icons.Rounded.Settings,
-                                contentDescription = strings["nav.serverConnection"],
+                                contentDescription = strings["nav.settings"],
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }

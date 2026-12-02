@@ -41,7 +41,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -58,7 +57,6 @@ import com.lanphotonas.app.ui.ServerConfigScreen
 import com.lanphotonas.app.ui.TimelineScreen
 import com.lanphotonas.app.ui.UnifiedMedia
 import com.lanphotonas.app.upload.UploadTaskUi
-import com.lanphotonas.app.i18n.AppLanguage
 import com.lanphotonas.app.i18n.LocalAppStrings
 import androidx.core.content.ContextCompat
 
@@ -82,28 +80,6 @@ class MainActivity : ComponentActivity() {
         enableStrictModeForDebug()
         super.onCreate(savedInstanceState)
         setContent {
-            if (showPermissionRationale) {
-                AlertDialog(
-                    onDismissRequest = { showPermissionRationale = false },
-                    title = { Text(stringResource(R.string.app_name)) },
-                    text = { Text(stringResource(R.string.media_permission_rationale)) },
-                    confirmButton = {
-                        TextButton(
-                            onClick = {
-                                showPermissionRationale = false
-                                launchScanPermissions()
-                            },
-                        ) {
-                            Text(stringResource(R.string.permission_continue))
-                        }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = { showPermissionRationale = false }) {
-                            Text(stringResource(R.string.permission_not_now))
-                        }
-                    },
-                )
-            }
             MaterialTheme {
                 Surface {
                     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -121,9 +97,55 @@ class MainActivity : ComponentActivity() {
                     CompositionLocalProvider(
                         LocalAppStrings provides viewModel.stringsFor(language),
                     ) {
+                        val strings = LocalAppStrings.current
+                        if (showPermissionRationale) {
+                            AlertDialog(
+                                onDismissRequest = {
+                                    showPermissionRationale = false
+                                },
+                                title = {
+                                    Text(strings["native.android.appName"])
+                                },
+                                text = {
+                                    Text(
+                                        strings[
+                                            "native.android.mediaRationale"
+                                        ],
+                                    )
+                                },
+                                confirmButton = {
+                                    TextButton(
+                                        onClick = {
+                                            showPermissionRationale = false
+                                            launchScanPermissions()
+                                        },
+                                    ) {
+                                        Text(
+                                            strings[
+                                                "native.android.permissionContinue"
+                                            ],
+                                        )
+                                    }
+                                },
+                                dismissButton = {
+                                    TextButton(
+                                        onClick = {
+                                            showPermissionRationale = false
+                                        },
+                                    ) {
+                                        Text(
+                                            strings[
+                                                "native.android.permissionNotNow"
+                                            ],
+                                        )
+                                    }
+                                },
+                            )
+                        }
                         if (configMode != null) {
                             ServerConfigScreen(
                                 state = state,
+                                currentUser = activeSession?.user,
                                 initialMode = configMode,
                                 language = language,
                                 onLanguageChange = viewModel::setLanguage,
@@ -131,6 +153,11 @@ class MainActivity : ComponentActivity() {
                                 onConnect = viewModel::connectServer,
                                 onConnected = { serverConfigMode = null },
                                 onRefreshLicense = viewModel::refreshLicenseStatus,
+                                onSwitchAccount = {
+                                    backupViewModel.resetForAccountSwitch()
+                                    viewModel.switchAccount()
+                                    serverConfigMode = null
+                                },
                             )
                         } else if (activeSession == null) {
                             LoginScreen(
@@ -144,13 +171,7 @@ class MainActivity : ComponentActivity() {
                             state = state,
                             backupState = backupState,
                             currentUser = activeSession.user,
-                            language = language,
-                            onLanguageChange = viewModel::setLanguage,
                             onOpenServerConfig = { serverConfigMode = it },
-                            onSwitchAccount = {
-                                backupViewModel.resetForAccountSwitch()
-                                viewModel.switchAccount()
-                            },
                             onRefreshTimeline = {
                                 viewModel.refreshTimeline()
                                 requestScanPermissions()
@@ -253,10 +274,7 @@ private fun AppContent(
     state: MainUiState,
     backupState: BackupUiState,
     currentUser: AuthUser,
-    language: AppLanguage,
-    onLanguageChange: (AppLanguage) -> Unit,
     onOpenServerConfig: (ServerConfigMode) -> Unit,
-    onSwitchAccount: () -> Unit,
     onRefreshTimeline: () -> Unit,
     onStartOrPauseBackup: () -> Unit,
     onRetryAllBackups: () -> Unit,
@@ -348,10 +366,7 @@ private fun AppContent(
                     TextButton(
                         onClick = { onOpenServerConfig(ServerConfigMode.HOME) },
                     ) {
-                        Text(LocalAppStrings.current["nav.serverConnection"])
-                    }
-                    TextButton(onClick = onSwitchAccount) {
-                        Text(LocalAppStrings.current["nav.switchAccount"])
+                        Text(LocalAppStrings.current["nav.settings"])
                     }
                 }
             }

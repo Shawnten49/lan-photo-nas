@@ -227,8 +227,13 @@ def _upgrade_auth_schema(connection: Connection) -> None:
             "INSERT INTO users "
             "(username, display_name, password_hash, is_admin, created_at) "
             "VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)",
-            ("default", "默认成员", hash_password("1234"), 1),
+            ("default", "admin", hash_password("1234"), 1),
         )
+    connection.exec_driver_sql(
+        "UPDATE users SET display_name = 'admin' "
+        "WHERE username = 'default' "
+        "AND display_name IN ('默认成员', 'Default Member')"
+    )
     default_user_id = int(
         connection.exec_driver_sql("SELECT id FROM users ORDER BY id LIMIT 1")
         .scalar_one()

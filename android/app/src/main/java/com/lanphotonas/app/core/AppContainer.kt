@@ -45,6 +45,7 @@ class AppContainer(context: Context) {
         dao = database.localMediaDao(),
         ignoredDao = database.ignoredMediaDao(),
         scheduler = uploadScheduler,
+        api = api,
     )
 
     init {

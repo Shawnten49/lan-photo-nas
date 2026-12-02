@@ -77,6 +77,7 @@ export function getApiErrorMessage(error: unknown): string {
       return i18n.global.t("error.proFeature");
     }
     if (typeof payload.detail === "string") return payload.detail;
+    if (typeof payload.msg === "string") return payload.msg;
     if (Array.isArray(payload.detail)) {
       const messages = payload.detail
         .map((entry) => {

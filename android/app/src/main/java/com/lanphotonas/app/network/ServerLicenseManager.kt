@@ -27,9 +27,15 @@ class ServerLicenseManager(
     private val _state = MutableStateFlow(ServerLicenseUiState())
     val state: StateFlow<ServerLicenseUiState> = _state.asStateFlow()
 
-    suspend fun refresh(baseUrl: String): Unit = refreshMutex.withLock {
+    suspend fun refresh(
+        baseUrl: String,
+        showLoading: Boolean = true,
+    ): Unit = refreshMutex.withLock {
         if (baseUrl.isBlank()) return@withLock
-        _state.value = _state.value.copy(loading = true, error = "")
+        _state.value = _state.value.copy(
+            loading = showLoading,
+            error = "",
+        )
         try {
             val status = api.getLicenseStatus(baseUrl)
             _state.value = ServerLicenseUiState(status = status)

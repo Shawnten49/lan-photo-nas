@@ -14,21 +14,26 @@ if [[ -z "${PYTHON_BIN:-}" ]] || [[ ! -x "$PYTHON_BIN" ]]; then
     exit 1
 fi
 
-echo "[1/6] Validating release version"
+echo "[1/7] Validating release version"
 "$PYTHON_BIN" scripts/version_tool.py validate
 APP_VERSION="$("$PYTHON_BIN" scripts/version_tool.py version)"
 APP_BUILD="$("$PYTHON_BIN" scripts/version_tool.py build)"
 
-echo "[2/6] Building Vue management UI"
+echo "[2/7] Building Vue management UI"
 cd "$ROOT_DIR/web"
 npm ci
 npm run build
 cd "$ROOT_DIR"
 
-echo "[3/6] Installing desktop build dependencies"
+echo "[3/7] Generating macOS application and menu-bar icons"
+"$PYTHON_BIN" scripts/generate_macos_icons.py \
+    --source "$ROOT_DIR/assets/logo_raw.png" \
+    --assets-dir "$ROOT_DIR/assets"
+
+echo "[4/7] Installing desktop build dependencies"
 "$PYTHON_BIN" -m pip install -r requirements-desktop.txt
 
-echo "[4/6] Preparing bundled ffmpeg/ffprobe"
+echo "[5/7] Preparing bundled ffmpeg/ffprobe"
 BIN_DIR="$ROOT_DIR/backend/bin"
 mkdir -p "$BIN_DIR"
 prepare_binary() {
@@ -76,10 +81,10 @@ if otool -L "$BIN_DIR/ffmpeg" | grep -Eq '(/opt/homebrew|/usr/local)/' ||
     exit 1
 fi
 
-echo "[5/6] Running PyInstaller"
+echo "[6/7] Running PyInstaller"
 "$PYTHON_BIN" -m PyInstaller --noconfirm --clean LanPhotoNAS.spec
 
-echo "[6/6] Signing and packaging application bundle"
+echo "[7/7] Signing and packaging application bundle"
 if command -v codesign >/dev/null 2>&1; then
     codesign --force --deep --sign - "$ROOT_DIR/dist/LanPhotoNAS.app"
 fi

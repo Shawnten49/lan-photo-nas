@@ -198,6 +198,7 @@ def build_tray_icon(
 ) -> pystray.Icon:
     base_url = f"http://127.0.0.1:{port}"
     app_version = load_app_version()
+    about_dialog_lock = threading.Lock()
 
     def open_admin(icon: pystray.Icon, _item: pystray.MenuItem) -> None:
         webbrowser.open(base_url)
@@ -213,13 +214,37 @@ def build_tray_icon(
         icon.stop()
 
     def show_about(_icon: pystray.Icon, _item: pystray.MenuItem) -> None:
-        show_native_message(
-            translator.get("desktop.about"),
-            translator.get(
-                "desktop.aboutBody",
-                version=app_version,
-            ),
+        title = translator.get("desktop.about")
+        message = translator.get(
+            "desktop.aboutBody",
+            version=app_version,
         )
+
+        # macOS keeps the original native dialog flow.
+        if sys.platform != "win32":
+            show_native_message(title, message)
+            return
+
+        # Keep the pystray menu thread responsive and avoid opening duplicate
+        # modal message boxes from repeated menu activation.
+        if not about_dialog_lock.acquire(blocking=False):
+            return
+
+        def display_windows_about() -> None:
+            try:
+                show_windows_message_box(title, message)
+            finally:
+                about_dialog_lock.release()
+
+        try:
+            threading.Thread(
+                target=display_windows_about,
+                name="lanphotonas-about-dialog",
+                daemon=True,
+            ).start()
+        except Exception:
+            about_dialog_lock.release()
+            logger.exception("Unable to start the Windows About dialog")
 
     def set_language(language: str):
         def callback(icon: pystray.Icon, _item: pystray.MenuItem) -> None:
@@ -498,6 +523,26 @@ def show_native_error(
 ) -> None:
     logger.error(message)
     show_native_message(APP_NAME, message, error=True)
+
+
+def show_windows_message_box(title: str, message: str) -> None:
+    try:
+        message_box = ctypes.windll.user32.MessageBoxW
+        message_box.argtypes = [
+            ctypes.c_void_p,
+            ctypes.c_wchar_p,
+            ctypes.c_wchar_p,
+            ctypes.c_uint,
+        ]
+        message_box.restype = ctypes.c_int
+        message_box(
+            ctypes.c_void_p(0),
+            message,
+            title,
+            0x00000040 | 0x00000000,
+        )
+    except Exception:
+        logger.exception("Could not show Windows About dialog")
 
 
 def show_native_message(
